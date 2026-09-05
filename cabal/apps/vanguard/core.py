@@ -50,7 +50,7 @@ class Vanguard(View):
     def post(self, request, *args, **kwargs):
         # Get action
         action = request.POST.get("action", "generate_pdf")
-        logger.info(f"🔍 [Vanguard] Received post action: {action}")
+        # logger.info(f"🔍 [Vanguard] Received post action: {action}")
 
         # Handle 'Clear All' action
         if action == "clear_all":
@@ -66,7 +66,7 @@ class Vanguard(View):
             messages.info(request, "All fields cleared.")
 
             # Log catch
-            logger.info("🔍 [Vanguard] 'clear_all' caught -- Return Render")
+            # logger.info("🔍 [Vanguard] 'clear_all' caught -- Return Render")
 
             return render(
                 request,
@@ -82,16 +82,16 @@ class Vanguard(View):
 
         # Retrieve form data
         ipn_raw = request.POST.get("ipn_list", "")
-        logger.info(f"🔍 [Vanguard] ipn_raw: {ipn_raw}")
+        # logger.info(f"🔍 [Vanguard] ipn_raw: {ipn_raw}")
 
         packs_raw = request.POST.get("packs", "")
-        logger.info(f"🔍 [Vanguard] packs_raw: {packs_raw}")
+        # logger.info(f"🔍 [Vanguard] packs_raw: {packs_raw}")
 
         sub_pulls_raw = request.POST.get("sub_box_pulls", "")
-        logger.info(f"🔍 [Vanguard] sub_pulls_raw: {sub_pulls_raw}")
+        # logger.info(f"🔍 [Vanguard] sub_pulls_raw: {sub_pulls_raw}")
 
         lookup_date = request.POST.get("lookup_date", "")
-        logger.info(f"🔍 [Vanguard] lookup_date: {lookup_date}")
+        # logger.info(f"🔍 [Vanguard] lookup_date: {lookup_date}")
 
         recommended_packs = []
 
@@ -141,9 +141,9 @@ class Vanguard(View):
 
         # Handle 'Save Session' & Further 'Date Lookup' Action
         if action in ["save_session", "lookup_by_date"]:
-            logger.info(
-                "🔍 [Vanguard] 'save_session' OR 'lookup_by_date' caught -- Return Render"
-            )
+            # logger.info(
+            #     "🔍 [Vanguard] 'save_session' OR 'lookup_by_date' caught -- Return Render"
+            # )
 
             return render(
                 request,
@@ -159,39 +159,39 @@ class Vanguard(View):
 
         # Process input items
         parsed_ipns = VanguardParser.parse_textarea_input(ipn_raw)
-        logger.info(f"🔍 [Vanguard] parsed_ipns: {parsed_ipns}")
+        # logger.info(f"🔍 [Vanguard] parsed_ipns: {parsed_ipns}")
 
         parsed_packs = VanguardParser.parse_textarea_input(packs_raw)
-        logger.info(f"🔍 [Vanguard] parsed_packs: {parsed_packs}")
+        # logger.info(f"🔍 [Vanguard] parsed_packs: {parsed_packs}")
 
         items = []
 
         # Process IPNs
         for ipn in parsed_ipns:
             raw_title = VanguardParser.get_inventree_part_name(ipn)
-            logger.info(f"🔍 [Vanguard] raw_title: {raw_title}")
+            # logger.info(f"🔍 [Vanguard] raw_title: {raw_title}")
 
             formatted_title = clean_text(raw_title)
-            logger.info(f"🔍 [Vanguard] formatted_title: {formatted_title}")
+            # logger.info(f"🔍 [Vanguard] formatted_title: {formatted_title}")
 
             items.append({"IPN": ipn, "Title": formatted_title, "Description": ""})
 
-        logger.info(f"🔍 [Vanguard] items after 'for ipn in parsed_ipns': {items}")
+        # logger.info(f"🔍 [Vanguard] items after 'for ipn in parsed_ipns': {items}")
 
         # Process Packs
         for pack_line in parsed_packs:
             pack_item = VanguardParser.parse_pack_entry(pack_line)
-            logger.info(f"🔍 [Vanguard] pack_item: {pack_item}")
+            # logger.info(f"🔍 [Vanguard] pack_item: {pack_item}")
 
             if pack_item:
                 pack_item["Title"] = clean_text(pack_item.get("Title", ""))
-                logger.info(f'🔍 [Vanguard] pack_item["Title"]: {pack_item["Title"]}')
+                # logger.info(f'🔍 [Vanguard] pack_item["Title"]: {pack_item["Title"]}')
 
                 items.append(pack_item)
 
-        logger.info(
-            f"🔍 [Vanguard] items after 'for pack_line in parsed_packs:': {items}"
-        )
+        # logger.info(
+        #     f"🔍 [Vanguard] items after 'for pack_line in parsed_packs:': {items}"
+        # )
 
         # Delegate PDF building and HTTP response generation
         return generate_pdf_response(items, sub_pulls_raw)

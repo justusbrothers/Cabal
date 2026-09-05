@@ -97,12 +97,12 @@ class VanguardParser:
     @staticmethod
     def get_cover_a_ipn(pack_ipn):
         clean_ipn = pack_ipn.strip()
-        logger.info(f"🔍 [VanguardParser:get_cover_a_ipn] clean_ipn: {clean_ipn}")
+        # logger.info(f"🔍 [VanguardParser:get_cover_a_ipn] clean_ipn: {clean_ipn}")
 
         base_ipn = re.sub(
             r"[-_]PACK[A-Z]*(?:[xX]\d+)?$", "", clean_ipn, flags=re.IGNORECASE
         )
-        logger.info(f"🔍 [VanguardParser:get_cover_a_ipn] base_ipn: {base_ipn}")
+        # logger.info(f"🔍 [VanguardParser:get_cover_a_ipn] base_ipn: {base_ipn}")
 
         return base_ipn
 
@@ -133,31 +133,59 @@ class VanguardParser:
 
     @staticmethod
     def extract_covers_from_text(text, multiplier=1):
+        # logger.info(f"🔍 [VanguardParser:extract_covers_from_text] text: {text} | multiplier: {multiplier}")
         components = []
         text_upper = text.upper()
 
+        # Check for trailing multiplier like 'x2' or '-x2' embedded directly in text
+        mult_match = re.search(r"[-_]?X(\d+)$", text_upper)
+        if mult_match:
+            multiplier = int(mult_match.group(1))
+            text_upper = text_upper[: mult_match.start()].strip()
+            # logger.info(f"🔍 [VanguardParser:extract_covers_from_text] updated text_upper: {text_upper} | extracted multiplier: {multiplier}")
+
         bracket_match = re.search(r"\[([A-Z\s,]+)\]", text_upper)
+        # logger.info(f"🔍 [VanguardParser:extract_covers_from_text] text_upper: {text_upper} | bracket_match: {bracket_match}")
+
         if bracket_match:
             covers = [c.strip() for c in bracket_match.group(1).split(",") if c.strip()]
+
             for c in covers:
-                components.append((multiplier, c))
+                if c != "X":  # Exclude non-existent Cover X
+                    components.append((multiplier, c))
+
+            # logger.info(f"🔍 [VanguardParser:extract_covers_from_text:if bracket_match] covers: {covers} | components: {components}")
+
             return components
 
         ipn_pack_match = re.search(
-            r"(?:PACK|SET|COVERS?)(?:-|\s+)?([A-Z]{2,10})\b", text_upper
+            r"(?:PACK|SET|COVERS?)(?:-|\s+)?([A-Z]{2,10})", text_upper
         )
+        # logger.info(f"🔍 [VanguardParser:extract_covers_from_text] ipn_pack_match: {ipn_pack_match}")
+
         if ipn_pack_match:
-            letters = list(ipn_pack_match.group(1))
+            raw_letters = list(ipn_pack_match.group(1))
+            # Strip out 'X' if it was captured as part of a trailing x2 pattern
+            letters = [letter for letter in raw_letters if letter != "X"]
+
             for letter in letters:
                 components.append((multiplier, letter))
+
+            # logger.info(f"🔍 [VanguardParser:extract_covers_from_text:if ipn_pack_match] letters: {letters} | components: {components}")
+
             return components
 
         if "COVER" in text_upper:
             matches = re.findall(r"(?:COVER|VARIANT)\s*([A-Z0-9]+)", text_upper)
+
             if matches:
-                unique_covers = list(dict.fromkeys(matches))
+                unique_covers = [c for c in dict.fromkeys(matches) if c != "X"]
+
                 for c in unique_covers:
                     components.append((multiplier, c))
+
+                # logger.info(f"🔍 [VanguardParser:extract_covers_from_text:if 'COVER' in text_upper::if matches:] unique_covers: {unique_covers} | components: {components}")
+
                 return components
 
         raw_items = [i.strip() for i in re.split(r"[;,]", text) if i.strip()]
@@ -166,7 +194,12 @@ class VanguardParser:
                 clean_item = re.sub(
                     r"^\d+\s*x\s*", "", item, flags=re.IGNORECASE
                 ).strip()
-                components.append((multiplier, clean_item))
+
+                if clean_item.upper() != "X":
+                    components.append((multiplier, clean_item))
+
+            # logger.info(f"🔍 [VanguardParser:extract_covers_from_text:if len(raw_items) > 1:] components: {components}")
+
             return components
 
         return []
@@ -178,10 +211,18 @@ class VanguardParser:
             return None
 
         qty = 1
-        qty_match = re.match(r"^(\d+)\s*x\s*(.+)$", line, re.IGNORECASE)
-        if qty_match:
-            qty = int(qty_match.group(1))
-            line = qty_match.group(2).strip()
+
+        # Check for trailing multiplier like '-x2', '_x2', or 'x2'
+        mult_match = re.search(r"(?:[-_\s]?x|[-_]X)(\d+)$", line, re.IGNORECASE)
+        if mult_match:
+            qty = int(mult_match.group(1))
+            line = line[: mult_match.start()].strip()
+        else:
+            # Check for leading quantity (e.g. 2x IPN)
+            qty_match = re.match(r"^(\d+)\s*x\s*(.+)$", line, re.IGNORECASE)
+            if qty_match:
+                qty = int(qty_match.group(1))
+                line = qty_match.group(2).strip()
 
         base_ipn = cls.get_cover_a_ipn(line)
         base_title = cls.get_inventree_part_name(base_ipn)
@@ -192,11 +233,18 @@ class VanguardParser:
             pack_title = base_title
 
         raw_components = cls.extract_covers_from_text(line, multiplier=qty)
+        # logger.info(f"🔍 [VanguardParser:parse_pack_entry] raw_components: {raw_components}")
+
         formatted_components = []
 
         if raw_components:
             for mult, cover_val in raw_components:
                 cover_letter = cover_val.upper()
+
+                # Skip if cover letter is 'X'
+                if cover_letter == "X":
+                    continue
+
                 if cover_letter == "A":
                     component_ipn = base_ipn
                 elif len(cover_letter) <= 2:
@@ -256,8 +304,11 @@ class VanguardParser:
 
     @staticmethod
     def get_pack_components(item):
+        # logger.info(f"🔍 [Vanguard:get_pack_components] item: {item} | type: {type(item)}")
+
         if isinstance(item, dict) and "components" in item:
             return item["components"]
+
         return []
 
     @staticmethod
@@ -582,9 +633,9 @@ class VanguardParser:
 
     @staticmethod
     def calculate_sub_totals(sub_pulls_raw):
-        logger.info(
-            f"🔍 [VanguardParser:calculate_sub_totals] init - type: {type(sub_pulls_raw)}, sub_pulls_raw: {str(sub_pulls_raw)[:200]}"
-        )
+        # logger.info(
+        #     f"🔍 [VanguardParser:calculate_sub_totals] init - type: {type(sub_pulls_raw)}, sub_pulls_raw: {str(sub_pulls_raw)[:200]}"
+        # )
 
         breakdown = {}
         customer_totals = {}
@@ -595,9 +646,9 @@ class VanguardParser:
 
         if isinstance(sub_pulls_raw, str):
             stripped = sub_pulls_raw.strip()
-            logger.info(
-                f"🔍 [VanguardParser:calculate_sub_totals] stripped: {stripped}"
-            )
+            # logger.info(
+            #     f"🔍 [VanguardParser:calculate_sub_totals] stripped: {stripped}"
+            # )
 
             if stripped.startswith("[") or stripped.startswith("{"):
                 try:
@@ -617,127 +668,50 @@ class VanguardParser:
         if not isinstance(sub_pulls_raw, (list, tuple)):
             sub_pulls_raw = []
 
-        logger.info(
-            f"🔍 [VanguardParser:calculate_sub_totals] sub_pulls_raw after ifs: {sub_pulls_raw}"
-        )
-
-        # Import Part model locally to avoid circular dependencies
-        try:
-            from part.models import Part
-        except ImportError:
-            Part = None
-        logger.info(f"🔍 [VanguardParser:calculate_sub_totals] Part: {Part}")
+        # logger.info(
+        #     f"🔍 [VanguardParser:calculate_sub_totals] sub_pulls_raw after ifs: {sub_pulls_raw}"
+        # )
 
         for item in sub_pulls_raw:
-            logger.info(
-                f"🔍 [VanguardParser:calculate_sub_totals] if isinstance [item: {item} | type: {type(item)} | isinstance: {isinstance(item, str)}]"
-            )
+            # logger.info(
+            #     f"🔍 [VanguardParser:calculate_sub_totals] if isinstance [item: {item} | type: {type(item)} | isinstance: {isinstance(item, str)}]"
+            # )
+
             if isinstance(item, str):
                 item = item.strip()
-                logger.info(
-                    f"🔍 [VanguardParser:calculate_sub_totals] part loop item: {item}"
-                )
+                # logger.info(
+                #     f"🔍 [VanguardParser:calculate_sub_totals] part loop item: {item}"
+                # )
 
                 if not item:
                     continue
 
                 if ":" in item:
                     parts = item.split(":", 1)
-                    logger.info(
-                        f"🔍 [VanguardParser:calculate_sub_totals] if parts: {parts}"
-                    )
+                    # logger.info(
+                    #     f"🔍 [VanguardParser:calculate_sub_totals] if parts: {parts}"
+                    # )
 
-                    customer_name = parts[0].strip()
-                    logger.info(
-                        f"🔍 [VanguardParser:calculate_sub_totals] if customer_name: {customer_name}"
-                    )
+                    customer_name = parts[0].strip().title()
+                    # logger.info(
+                    #     f"🔍 [VanguardParser:calculate_sub_totals] if customer_name: {customer_name}"
+                    # )
 
                     ipn_val = parts[1].strip()
                 else:
                     customer_name = "Unknown"
-                    logger.info(
-                        f"🔍 [VanguardParser:calculate_sub_totals] else customer_name: {customer_name}"
-                    )
+                    # logger.info(
+                    #     f"🔍 [VanguardParser:calculate_sub_totals] else customer_name: {customer_name}"
+                    # )
 
                     ipn_val = item
 
-                title_val = ipn_val
-                logger.info(
-                    f"🔍 [VanguardParser:calculate_sub_totals] title_val: {title_val}"
-                )
+                title_val = VanguardParser.get_inventree_part_name(ipn_val)
+                # logger.info(
+                #     f"🔍 [VanguardParser:calculate_sub_totals] title_val: {title_val}"
+                # )
 
-                retail_val = 0.0
-
-                if Part:
-                    try:
-                        part_obj = (
-                            Part.objects.filter(IPN=ipn_val).first()
-                            or Part.objects.filter(name=ipn_val).first()
-                        )
-                        logger.info(
-                            f"🔍 [VanguardParser:calculate_sub_totals] part_obj: {part_obj}"
-                        )
-
-                        if part_obj:
-                            title_val = getattr(part_obj, "name", ipn_val)
-                            logger.info(
-                                f"🔍 [VanguardParser:calculate_sub_totals] title_val: {title_val}"
-                            )
-
-                            # 🔎 DEBUG: Inspect available attributes and pricing methods on part_obj
-                            logger.info(
-                                f"🔎 [VanguardParser:calculate_sub_totals] Found Part object for IPN '{ipn_val}': ID={part_obj.pk}, Name={part_obj.name}"
-                            )
-                            logger.info(
-                                f"🔎 [VanguardParser:calculate_sub_totals] Part attributes/methods: {[m for m in dir(part_obj) if 'price' in m or 'sale' in m or 'pricing' in m]}"
-                            )
-
-                            # Try multiple potential pricing pathways common in InvenTree or custom plugins
-                            if hasattr(part_obj, "get_price"):
-                                try:
-                                    sale_price_obj = part_obj.get_price(1)
-                                    logger.info(
-                                        f"🔎 [VanguardParser:calculate_sub_totals] get_price() returned: {sale_price_obj} (type: {type(sale_price_obj)})"
-                                    )
-
-                                    if sale_price_obj:
-                                        retail_val = float(
-                                            getattr(
-                                                sale_price_obj,
-                                                "quantity",
-                                                sale_price_obj,
-                                            )
-                                            or 0.0
-                                        )
-                                except Exception as sp_err:
-                                    logger.warning(
-                                        f"⚠️ [VanguardParser DEBUG] Error calling get_price(): {sp_err}"
-                                    )
-
-                            # Fallback checks if attributes exist directly
-                            if retail_val == 0.0:
-                                for attr in [
-                                    "sale_price",
-                                    "retail_price",
-                                    "default_price",
-                                ]:
-                                    if hasattr(part_obj, attr):
-                                        val = getattr(part_obj, attr)
-                                        logger.info(
-                                            f"🔎 [VanguardParser DEBUG] Found direct attribute '{attr}': {val}"
-                                        )
-                                        if val:
-                                            retail_val = float(val)
-                                            break
-                        else:
-                            logger.warning(
-                                f"⚠️ [VanguardParser DEBUG] No Part object matched IPN or Name: '{ipn_val}'"
-                            )
-                    except Exception as e:
-                        logger.error(
-                            f"❌ [VanguardParser] Error resolving part for IPN {ipn_val}: {e}",
-                            exc_info=True,
-                        )
+                retail_val = VanguardParser.get_book_price(ipn_val)
 
                 book_item = {
                     "customer": customer_name,
@@ -748,7 +722,9 @@ class VanguardParser:
             elif isinstance(item, dict):
                 customer_name = item.get("customer", "Unknown")
                 ipn_val = item.get("ipn") or item.get("title", "")
-                title_val = item.get("title") or ipn_val
+                title_val = item.get("title") or VanguardParser.get_inventree_part_name(
+                    ipn_val
+                )
 
                 pricing_obj = item.get("pricing", {})
                 if isinstance(pricing_obj, dict):
@@ -758,7 +734,11 @@ class VanguardParser:
                 else:
                     retail_val = None
 
-                price = float(retail_val or item.get("price") or 0.0)
+                price = float(
+                    retail_val
+                    or item.get("price")
+                    or VanguardParser.get_book_price(ipn_val)
+                )
 
                 book_item = {
                     "customer": customer_name,

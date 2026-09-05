@@ -103,8 +103,13 @@ def generate_pdf_response(items, sub_pulls_raw):
 
         if is_pack:
             pack_count += 1
+            # logger.info(f"🔍 [Vanguard:generate_pdf_response] pack_count: {pack_count}")
+
             pack_block = [Paragraph(f"PACK #{pack_count}: {title}", h3_style)]
+            # logger.info(f"🔍 [Vanguard:generate_pdf_response] pack_block: {pack_block}")
+
             components = VanguardParser.get_pack_components(item)
+            # logger.info(f"🔍 [Vanguard:generate_pdf_response] components: {components}")
 
             if components:
                 comp_table_data = [
@@ -137,19 +142,19 @@ def generate_pdf_response(items, sub_pulls_raw):
 
     # Section 3: Sub Box Pull Requests with Retail Pricing & Totals
     sub_totals_data = VanguardParser.calculate_sub_totals(sub_pulls_raw)
-    logger.info(f"🔍 [Vanguard] sub_totals_data: {sub_totals_data}")
+    # logger.info(f"🔍 [Vanguard] sub_totals_data: {sub_totals_data}")
 
     grouped_sub_pulls = sub_totals_data["breakdown"]
-    logger.info(f"🔍 [Vanguard] grouped_sub_pulls: {grouped_sub_pulls}")
+    # logger.info(f"🔍 [Vanguard] grouped_sub_pulls: {grouped_sub_pulls}")
 
     customer_totals = sub_totals_data["customer_totals"]
-    logger.info(f"🔍 [Vanguard] customer_totals: {customer_totals}")
+    # logger.info(f"🔍 [Vanguard] customer_totals: {customer_totals}")
 
     grand_total = sub_totals_data["grand_total"]
-    logger.info(f"🔍 [Vanguard] grand_total: {grand_total}")
+    # logger.info(f"🔍 [Vanguard] grand_total: {grand_total}")
 
     discounted_grand_total = grand_total * 0.90
-    logger.info(f"🔍 [Vanguard] discounted_grand_total: {discounted_grand_total}")
+    # logger.info(f"🔍 [Vanguard] discounted_grand_total: {discounted_grand_total}")
 
     if grouped_sub_pulls:
         story.append(Spacer(1, 10))
@@ -212,6 +217,6 @@ def generate_pdf_response(items, sub_pulls_raw):
     response = HttpResponse(buffer, content_type="application/pdf")
     response["Content-Disposition"] = 'inline; filename="game_day_strategy_report.pdf"'
 
-    logger.info("🔍 [Vanguard] ---- END LOOP ----")
+    # logger.info("🔍 [Vanguard] ---- END LOOP ----")
 
     return response
