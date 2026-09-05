@@ -30,6 +30,7 @@ def clean_text(text: str, ascii_only: bool = False) -> str:
 
     # 2. Fix specific corrupted strings
     known_replacements = {
+        "Šejić": "Sejic",
         "šEji■": "Sejic",
         "Ribić": "Ribic",
     }
