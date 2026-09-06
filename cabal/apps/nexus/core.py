@@ -34,12 +34,12 @@ class Nexus(View):
                     f"[Nexus] Received file upload: {getattr(csv_file, 'name', 'unknown')} (Size: {csv_file.size} bytes)"
                 )
 
-                df, auto_suffix, is_penguin = process_csv_file(csv_file)
-                context["total_rows"] = len(df)
+                data_frame, auto_suffix, is_penguin = process_csv_file(csv_file)
+                context["total_rows"] = len(data_frame)
                 context["is_penguin"] = is_penguin
 
                 logger.debug(
-                    f"[Nexus] Post-processing complete. Final DataFrame rows: {len(df)}, Vendor Type: {'Penguin' if is_penguin else 'Lunar'}"
+                    f"[Nexus] Post-processing complete. Final DataFrame rows: {len(data_frame)}, Vendor Type: {'Penguin' if is_penguin else 'Lunar'}"
                 )
 
                 # --- Filename Date Suffix Selector ---
@@ -53,28 +53,28 @@ class Nexus(View):
                 # logger.debug(f"[Nexus] File suffix configured as: '{clean_suffix}'")
 
                 # Store complete structured data frame into session for multi-sheet download & batch creation matching
-                request.session["lunar_df"] = df.to_json(orient="split")
+                request.session["lunar_data_frame"] = data_frame.to_json(orient="split")
                 request.session.modified = True
 
                 # --- Build Full Data Block for Client-Side UI ---
-                ui_display_df = df.copy()
+                ui_display_data_frame = data_frame.copy()
 
                 # --- ALWAYS LOOK FOR UPC BECAUSE PENGUIN DATA WAS NORMALIZED TO UPC ---
                 upc_col_index = -1
-                if "UPC" in ui_display_df.columns:
-                    upc_col_index = list(ui_display_df.columns).index("UPC")
+                if "UPC" in ui_display_data_frame.columns:
+                    upc_col_index = list(ui_display_data_frame.columns).index("UPC")
 
                 context["upc_column_index"] = upc_col_index
-                context["preview_headers"] = list(ui_display_df.columns)
-                context["preview_rows"] = ui_display_df.values.tolist()
+                context["preview_headers"] = list(ui_display_data_frame.columns)
+                context["preview_rows"] = ui_display_data_frame.values.tolist()
 
                 # --- Pass full matrix data and headers to fix client-side fullRows hydration ---
-                context["full_headers"] = list(df.columns)
-                context["full_rows"] = df.values.tolist()
+                context["full_headers"] = list(data_frame.columns)
+                context["full_rows"] = data_frame.values.tolist()
 
                 # UPC/ISBN Validation loop
                 missing = []
-                for i, row in df.iterrows():
+                for i, row in data_frame.iterrows():
                     upc = str(row.get("UPC", "")).strip()
 
                     if not upc or upc.lower() in ("", "null", "none", "n/a"):
@@ -91,7 +91,7 @@ class Nexus(View):
                 context["download_ready"] = True
 
                 import_message = (
-                    f"✅ Processed {len(df)} unique items (duplicates merged)."
+                    f"✅ Processed {len(data_frame)} unique items (duplicates merged)."
                 )
                 if missing:
                     import_message += f" Found {len(missing)} missing identifiers."
