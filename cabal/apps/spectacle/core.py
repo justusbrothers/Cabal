@@ -8,6 +8,7 @@ import textwrap
 import time
 import traceback
 import unicodedata
+from pathlib import Path
 
 import requests
 from django.core.cache import cache
@@ -17,9 +18,22 @@ from rest_framework.views import APIView
 
 from cabal.utils import clean_text
 
-from .. import constants
+from ... import constants
 
-logger = logging.getLogger("inventree")
+logger = logging.getLogger("Spectacle")
+logger.propagate = False
+
+
+if not logger.handlers:
+    # Save log file alongside your python files
+    log_file = Path(__file__).parent / "spectacle.log"
+    file_handler = logging.FileHandler(log_file)
+
+    formatter = logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"
+    )
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
 
 
 def strip_html(text: str) -> str:
@@ -266,6 +280,8 @@ class Spectacle(APIView):
                             )
                             issues = api.issues_list({"upc": original_barcode})
 
+                        # logger.info(f"🔍 [Spectacle] issues: {issues}")
+
                         if issues:
                             issue_id = issues[0].id
                             logger.debug(
@@ -275,6 +291,7 @@ class Spectacle(APIView):
                             time.sleep(0.5)
 
                             issue = api.issue(issue_id)
+                            logger.info(f"🔍 [Spectacle] issue: {issue}")
 
                             raw_mokkari_price = getattr(issue, "price", None)
                             cleaned_mokkari_price = self.clean_price_string(
