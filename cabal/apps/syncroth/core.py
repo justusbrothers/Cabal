@@ -54,7 +54,7 @@ class Syncroth(View):
         return self.process_request(request, request.POST)
 
     def process_ipn_list(self, raw_input):
-        logger.info("process_ipn_list -------- START")
+        # logger.info("process_ipn_list -------- START")
         self.mode = "manual"
 
         raw_lines = [
@@ -76,14 +76,14 @@ class Syncroth(View):
                 else:
                     clean_pull_line = line.lstrip("-").strip()
 
-                logger.info(
-                    f"process_ipn_list:sub pulls [clean_pull_line: {clean_pull_line}]"
-                )
+                # logger.info(f"process_ipn_list:sub pulls [clean_pull_line: {clean_pull_line}]")
 
                 parsed_dict = parse_pull_line_consumption(clean_pull_line)
 
                 for ipn, qty_deduct in parsed_dict.items():
                     clean_ipn = ipn.strip().upper()
+
+                    # logger.info(f"clean_ipn: {clean_ipn} qty_deduct: {qty_deduct}")
 
                     pull_consumption[clean_ipn] = (
                         pull_consumption.get(clean_ipn, 0) + qty_deduct
@@ -123,38 +123,57 @@ class Syncroth(View):
         for item in export_items[:]:
             part = item.part if isinstance(item, StockItem) else item
             raw_ipn = getattr(part, "_raw_ipn", part.IPN)
+
             if (
                 not hasattr(part, "_is_pack_inheritance")
                 and raw_ipn in pack_consumption
             ):
                 deduction = pack_consumption[raw_ipn]
+
                 if hasattr(part, "_pack_qty"):
                     part._pack_qty = max(0, getattr(part, "_pack_qty", 1) - deduction)
 
         # 3. Apply Sub-Box Pull Deductions
         filtered_export_items = []
+
         for item in export_items:
             if isinstance(item, str):
                 continue
 
             part_obj = item.part if isinstance(item, StockItem) else item
             ipn = str(getattr(part_obj, "IPN", "") or "").strip().upper()
-
             base_qty = get_actual_quantity(item)
+
+            # logger.info(
+            #     f"process_ipn_list: Step 3 [ipn: {ipn}] "
+            #     f"pull_consumption: {pull_consumption} "
+            #     f"base_qty: {base_qty} "
+            # )
 
             if ipn in pull_consumption:
                 deduction = pull_consumption[ipn]
+
                 remaining_qty = max(0, base_qty - deduction)
+
+                logger.info(
+                    f"process_ipn_list: [ipn: {ipn} "
+                    f"deduction: {deduction} "
+                    f"remaining_qty: {remaining_qty}] "
+                )
             else:
                 remaining_qty = base_qty
 
+            # logger.info(f"process_ipn_list: Step 3 [remaining_qty: {remaining_qty}]")
             if remaining_qty > 0:
                 if isinstance(item, StockItem):
                     item.quantity = remaining_qty
 
                 part_obj._pack_qty = remaining_qty
                 part_obj.quantity = remaining_qty
+
                 filtered_export_items.append(item)
+
+        logger.info(f"filtered_export_items: {filtered_export_items}]")
 
         return filtered_export_items
 
