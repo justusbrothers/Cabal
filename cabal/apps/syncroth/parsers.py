@@ -1,4 +1,4 @@
-# cabal/apps/syncroth/parsers.py
+# /plugins/Cabal/cabal/apps/syncroth/parsers.py
 
 import csv
 import io
@@ -9,9 +9,78 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from cabal.utils import normalize_title_trailing_the
 
-logger = logging.getLogger("inventree")
+from .helpers import (
+    get_actual_quantity,
+    get_listing_price,
+    get_parameter_value,
+    get_part_images,
+)
+
+logger = logging.getLogger("Syncroth")
 
 
+# Helpers
+def format_date_str(date_str):
+    try:
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        formatted = dt.strftime("%B %d, %Y")
+        return re.sub(r"\b0(\d,)", r"\1", formatted)
+    except (ValueError, TypeError):
+        return date_str
+
+
+def clean_description_text(text):
+    if not text:
+        return ""
+
+    def date_tag_replacer(match):
+        iso_date = match.group(1)
+        formatted_date = format_date_str(iso_date)
+        return f"[In Stock: {formatted_date}]"
+
+    text = re.sub(
+        r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
+        date_tag_replacer,
+        text,
+        flags=re.IGNORECASE,
+    )
+
+    def replacer(match):
+        segment = match.group(0)
+        if segment.isupper():
+            return segment.lower().capitalize()
+        return segment
+
+    cleaned = re.sub(r"\b[A-Z]{2,}(?:\s+[A-Z0-9_]+)*\b", replacer, text)
+    cleaned = re.sub(r"…\s+([a-z])", lambda m: f"… {m.group(1).upper()}", cleaned)
+
+    return cleaned.strip()
+
+
+def normalize_ipn(raw_ipn):
+    if not raw_ipn:
+        return ""
+    ipn_str = str(raw_ipn)
+    if ":" in ipn_str:
+        ipn_str = ipn_str.split(":", 1)[1]
+    return ipn_str.strip().upper()
+
+
+def extract_all_components(component_item):
+    comp_part = (
+        component_item.part
+        if hasattr(component_item, "part") and component_item.part is not None
+        else component_item
+    )
+    if getattr(comp_part, "_pack_components", None):
+        sub_comps = []
+        for sub in comp_part._pack_components:
+            sub_comps.extend(extract_all_components(sub))
+        return sub_comps
+    return [comp_part]
+
+
+# Data Files
 def build_descriptiononly_data_file(items, request=None):
     output = io.StringIO()
     writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
@@ -72,7 +141,6 @@ def build_inventree_data_file(items, request=None):
 def build_whatnot_data_file(
     items,
     request=None,
-    data_tool_instance=None,
     whatnot_listing_type="Auction",
 ):
     custom_suffix = ""
@@ -110,40 +178,6 @@ def build_whatnot_data_file(
         "Image URL 8",
     ])
 
-    def format_date_str(date_str):
-        try:
-            dt = datetime.strptime(date_str, "%Y-%m-%d")
-            formatted = dt.strftime("%B %d, %Y")
-            return re.sub(r"\b0(\d,)", r"\1", formatted)
-        except (ValueError, TypeError):
-            return date_str
-
-    def clean_description_text(text):
-        if not text:
-            return ""
-
-        def date_tag_replacer(match):
-            iso_date = match.group(1)
-            formatted_date = format_date_str(iso_date)
-            return f"[In Stock: {formatted_date}]"
-
-        text = re.sub(
-            r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
-            date_tag_replacer,
-            text,
-            flags=re.IGNORECASE,
-        )
-
-        def replacer(match):
-            segment = match.group(0)
-            if segment.isupper():
-                return segment.lower().capitalize()
-            return segment
-
-        cleaned = re.sub(r"\b[A-Z]{2,}(?:\s+[A-Z0-9\W_]+)*\b", replacer, text)
-        cleaned = re.sub(r"…\s+([a-z])", lambda m: f"… {m.group(1).upper()}", cleaned)
-        return cleaned.strip()
-
     if custom_suffix:
         custom_suffix = re.sub(
             r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
@@ -154,66 +188,89 @@ def build_whatnot_data_file(
 
     pack_deductions = {}
 
-    logger.info(
-        "syncroth:build_whatnot_data_file: Starting export for %s items. Listing type: %s",
-        len(items),
-        whatnot_listing_type,
-    )
-
+    # 1. Pre-calculate pack deductions across all items
     for item in items:
-        part = getattr(item, "part", item)
+        part = item.part if hasattr(item, "part") and item.part is not None else item
 
-        if hasattr(part, "_is_pack_inheritance") and hasattr(part, "_pack_components"):
+        # Explicit boolean check instead of hasattr
+        is_pack_item = bool(getattr(part, "_is_pack_inheritance", False)) and bool(
+            getattr(part, "_pack_components", [])
+        )
+
+        if is_pack_item:
             pack_multiplier = getattr(part, "_pack_qty", 1)
-            upper_clean_ipn = part.IPN.upper()
+            raw_ipn = getattr(part, "IPN", None) or ""
+            upper_clean_ipn = str(raw_ipn).upper()
 
             if re.search(r"[-]?\d+PACK", upper_clean_ipn):
                 deduction_per_component = getattr(part, "_issues_per_pack", 1)
             else:
                 deduction_per_component = 1
 
-            for component in part._pack_components:
+            raw_components = getattr(part, "_pack_components", []) or []
+            flattened_components = []
+            for comp in raw_components:
+                flattened_components.extend(extract_all_components(comp))
+
+            for component in flattened_components:
                 total_books_used = pack_multiplier * deduction_per_component
-                pack_deductions[component.IPN] = (
-                    pack_deductions.get(component.IPN, 0) + total_books_used
+                raw_comp_ipn = (
+                    getattr(component, "_original_clean_ipn", None)
+                    or getattr(component, "IPN", None)
+                    or str(component)
                 )
 
+                comp_ipn_key = normalize_ipn(raw_comp_ipn)
+                if comp_ipn_key:
+                    pack_deductions[comp_ipn_key] = (
+                        pack_deductions.get(comp_ipn_key, 0) + total_books_used
+                    )
+
+    running_deductions = pack_deductions.copy()
+
+    # 2. Process rows and output CSV
     for item in items:
-        part = getattr(item, "part", item)
-        ipn_identifier = getattr(part, "IPN", str(part))
-        qty = data_tool_instance.get_actual_quantity(item)
+        part = item.part if hasattr(item, "part") and item.part is not None else item
+        raw_ipn_identifier = (
+            getattr(part, "_original_clean_ipn", None)
+            or getattr(part, "IPN", None)
+            or str(part)
+        )
 
-        raw_qty_before_deduction = qty
-        if not hasattr(part, "_is_pack_inheritance") and part.IPN in pack_deductions:
-            qty -= pack_deductions[part.IPN]
-            logger.debug(
-                "syncroth:build_whatnot_data_file: Pack deduction applied to IPN %s. Reduced qty from %s by %s to %s",
-                ipn_identifier,
-                raw_qty_before_deduction,
-                pack_deductions[part.IPN],
-                qty,
-            )
+        ipn_key = normalize_ipn(raw_ipn_identifier)
+        raw_base_qty = get_actual_quantity(item)
 
+        # Explicit truthiness check
+        is_pack = bool(getattr(part, "_is_pack_inheritance", False)) and bool(
+            getattr(part, "_pack_components", [])
+        )
+
+        # Default quantity logic
+        if is_pack:
+            # Ensure virtual/pack parts default to at least 1 if not tracked in stock
+            qty = raw_base_qty if raw_base_qty > 0 else getattr(part, "_pack_qty", 1)
+        else:
+            qty = raw_base_qty
+            if ipn_key in running_deductions:
+                deduction = running_deductions[ipn_key]
+                qty = raw_base_qty - deduction
+                running_deductions[ipn_key] = max(0, deduction - raw_base_qty)
+
+        # logger.info(
+        #     f"ipn_key: {ipn_key} | raw_qty: {raw_base_qty} | is_pack: {is_pack} | calculated_qty: {qty}"
+        # )
+
+        # Skip items that have been fully deducted by pack components
         if qty <= 0:
-            logger.warning(
-                "syncroth:build_whatnot_data_file: SKIPPING IPN %s because calculated quantity is <= 0 (qty: %s)",
-                ipn_identifier,
-                qty,
-            )
             continue
 
-        condition = data_tool_instance.get_parameter_value(
-            part, "Condition", default="Near Mint"
-        )
+        condition = get_parameter_value(part, "Condition", default="Near Mint")
         imgs = []
 
-        is_pack = hasattr(part, "_is_pack_inheritance") and hasattr(
-            part, "_pack_components"
-        )
-
         inferred_book_count = 1
-        if not is_pack:
-            upper_ipn = part.IPN.upper()
+        part_ipn_str = getattr(part, "IPN", "") or ""
+        if not is_pack and part_ipn_str:
+            upper_ipn = part_ipn_str.upper()
             pack_match = re.search(r"PACK", upper_ipn)
             if pack_match:
                 prefix_match = re.search(r"(\d+)PACK", upper_ipn)
@@ -223,44 +280,37 @@ def build_whatnot_data_file(
                     after_pack = upper_ipn[pack_match.end() :].strip()
                     after_pack = re.sub(r"[xX\*]\d+$", "", after_pack).strip()
                     cover_letters = "".join([c for c in after_pack if c.isalpha()])
-
-                    if cover_letters:
-                        inferred_book_count = len(cover_letters)
-                    else:
-                        inferred_book_count = 1
+                    inferred_book_count = len(cover_letters) if cover_letters else 1
 
         price = 0.0
-        raw_price = None
+        price_names = (
+            [
+                "WhatNot Auction Price",
+                "Whatnot Auction Price",
+                "WhatNot Buy Now Price",
+                "Whatnot Buy Now Price",
+            ]
+            if whatnot_listing_type == "Auction"
+            else [
+                "WhatNot Buy Now Price",
+                "Whatnot Buy Now Price",
+                "WhatNot Auction Price",
+                "Whatnot Auction Price",
+            ]
+        )
 
         if is_pack:
-            price_names = (
-                [
-                    "WhatNot Auction Price",
-                    "Whatnot Auction Price",
-                    "WhatNot Buy Now Price",
-                    "Whatnot Buy Now Price",
-                ]
-                if whatnot_listing_type == "Auction"
-                else [
-                    "WhatNot Buy Now Price",
-                    "Whatnot Buy Now Price",
-                    "WhatNot Auction Price",
-                    "Whatnot Auction Price",
-                ]
-            )
-
             desc_parts = []
-            book_count = getattr(part, "_issues_per_pack", len(part._pack_components))
+            pack_components = getattr(part, "_pack_components", []) or []
+            book_count = getattr(part, "_issues_per_pack", len(pack_components))
             pack_type = getattr(part, "_pack_type", "Variant Pack")
             pack_qty = getattr(part, "_pack_qty", 1)
 
-            # 1. First attempt: Sum prices from components
-            for component in part._pack_components:
-                comp_price = data_tool_instance.get_listing_price(
+            for component in pack_components:
+                comp_price = get_listing_price(
                     component, override_param_names=price_names
                 )
 
-                # Direct parameter fallback if get_listing_price returned None
                 if comp_price is None and hasattr(component, "parameters"):
                     for param in component.parameters.all():
                         if param.template.name.lower() in [
@@ -273,16 +323,17 @@ def build_whatnot_data_file(
                                 pass
 
                 if comp_price:
-                    if book_count == 5 and len(part._pack_components) == 1:
+                    if book_count == 5 and len(pack_components) == 1:
                         price += float(comp_price) * 5
                     else:
                         price += float(comp_price)
 
-                comp_imgs = data_tool_instance.get_part_images(component, max_images=8)
+                comp_imgs = get_part_images(component, max_images=8)
                 if comp_imgs:
                     imgs.append(comp_imgs[0])
 
-                last_char = component.IPN[-1].upper()
+                comp_ipn_str = getattr(component, "IPN", "") or ""
+                last_char = comp_ipn_str[-1].upper() if comp_ipn_str else ""
                 cover_letter = last_char if last_char.isalpha() else "A"
                 comp_name = getattr(component, "name", "") or ""
 
@@ -298,15 +349,11 @@ def build_whatnot_data_file(
 
                 desc_parts.append(f"{pack_qty}x {variant_detail}".strip())
 
-            # 2. Second attempt: If components had no prices, check the Pack PART itself
             if price == 0.0:
-                pack_price = data_tool_instance.get_listing_price(
-                    part, override_param_names=price_names
-                )
+                pack_price = get_listing_price(part, override_param_names=price_names)
                 if pack_price is not None:
                     price = float(pack_price)
 
-            # 3. Third attempt: Direct parameter check on the Pack PART
             if price == 0.0 and hasattr(part, "parameters"):
                 for param in part.parameters.all():
                     if param.template.name.lower() in [p.lower() for p in price_names]:
@@ -316,8 +363,7 @@ def build_whatnot_data_file(
                         except (ValueError, TypeError):
                             pass
 
-            # Check if this is explicitly a 5PACK (5 copies of the same book)
-            upper_ipn = part.IPN.upper() if hasattr(part, "IPN") else ""
+            upper_ipn = part_ipn_str.upper()
             is_explicit_5pack = (
                 "5PACK" in upper_ipn or getattr(part, "_pack_type", "") == "5PACK"
             )
@@ -326,54 +372,34 @@ def build_whatnot_data_file(
                 cover_display = getattr(part, "_pack_display_name", "5 Issues")
                 title = f"WhatNot Host Booster Pack - 5 Issues - {cover_display}"
 
-                if len(part._pack_components) > 0:
-                    first_comp = part._pack_components[0]
-                    first_char = first_comp.IPN[-1].upper()
+                if len(pack_components) > 0:
+                    first_comp = pack_components[0]
+                    first_comp_ipn = getattr(first_comp, "IPN", "") or ""
+                    first_char = first_comp_ipn[-1].upper() if first_comp_ipn else ""
                     c_let = first_char if first_char.isalpha() else "A"
                     desc_parts = [f"{pack_qty * 5}x Cover {c_let}"]
             else:
                 cover_display = getattr(
                     part, "_pack_display_name", f"{book_count} Covers"
                 )
-                raw_title = f"{part.name} - {pack_type} - {cover_display}"
+                part_name = getattr(part, "name", "") or ""
+                raw_title = f"{part_name} - {pack_type} - {cover_display}"
                 title = normalize_title_trailing_the(raw_title)
 
             desc = f"Pack includes: {'; '.join(desc_parts)};"
             true_book_count = book_count
 
-            # Fallback: If pack components didn't have prices, check the pack parent part directly
             if price == 0.0:
-                parent_price = data_tool_instance.get_listing_price(
-                    part, override_param_names=price_names
-                )
+                parent_price = get_listing_price(part, override_param_names=price_names)
                 if parent_price:
                     price = float(parent_price)
 
         else:
-            title = normalize_title_trailing_the(part.name)
+            part_name = getattr(part, "name", "") or ""
+            title = normalize_title_trailing_the(part_name)
 
-            price_names = (
-                [
-                    "WhatNot Auction Price",
-                    "Whatnot Auction Price",
-                    "WhatNot Buy Now Price",
-                    "Whatnot Buy Now Price",
-                ]
-                if whatnot_listing_type == "Auction"
-                else [
-                    "WhatNot Buy Now Price",
-                    "Whatnot Buy Now Price",
-                    "WhatNot Auction Price",
-                    "Whatnot Auction Price",
-                ]
-            )
+            raw_price = get_listing_price(part, override_param_names=price_names)
 
-            # 1. Try helper method
-            raw_price = data_tool_instance.get_listing_price(
-                part, override_param_names=price_names
-            )
-
-            # 2. Fallback: Direct parameter inspection if raw_price is None
             if raw_price is None and hasattr(part, "parameters"):
                 for param in part.parameters.all():
                     if param.template.name.lower() in [p.lower() for p in price_names]:
@@ -384,9 +410,8 @@ def build_whatnot_data_file(
                             pass
 
             price = float(raw_price) if raw_price is not None else 0.0
-
             desc = getattr(part, "description", "")
-            imgs = data_tool_instance.get_part_images(part, max_images=8)
+            imgs = get_part_images(part, max_images=8)
             true_book_count = inferred_book_count
 
         desc = clean_description_text(desc)
@@ -395,7 +420,7 @@ def build_whatnot_data_file(
             desc = f"{desc} {custom_suffix}".strip()
 
         if not is_pack and inferred_book_count == 1:
-            shipping_profile = data_tool_instance.get_parameter_value(
+            shipping_profile = get_parameter_value(
                 part, "Whatnot_ShippingProfile", "Single Comic Book"
             )
         else:
@@ -412,72 +437,41 @@ def build_whatnot_data_file(
             else:
                 shipping_profile = "1-2 lbs"
 
-        # Ratio override (e.g. 1:25 Variant)
-        ratio_match = re.search(r"\b\d+:(\d+)\b", title)
-        if ratio_match:
-            try:
-                price = float(ratio_match.group(1))
-            except (ValueError, TypeError):
-                pass
+        if price == 0.0:
+            ratio_match = re.search(r"\b\d+:(\d+)\b", title)
+            if ratio_match:
+                try:
+                    price = float(ratio_match.group(1))
+                except (ValueError, TypeError):
+                    pass
 
         while len(imgs) < 8:
             imgs.append("")
         imgs = imgs[:8]
 
         formatted_price = str(round(price)) if price > 0 else ""
-
-        raw_cost = data_tool_instance.get_parameter_value(part, "Item Cost", "")
+        raw_cost = get_parameter_value(part, "Item Cost", "")
 
         item_cost = ""
         if raw_cost not in [None, ""]:
             try:
-                cost_str = str(raw_cost).strip()
-                is_already_xyz = False
-
-                if "." in cost_str:
-                    _, dec_part = cost_str.split(".", 1)
-                    if len(dec_part) == 2:
-                        is_already_xyz = True
-
-                if not is_already_xyz:
-                    d_cost = Decimal(cost_str)
-                    rounded_cost = d_cost.quantize(
-                        Decimal("0.01"), rounding=ROUND_HALF_UP
-                    )
-                    item_cost = str(rounded_cost)
-                else:
-                    item_cost = cost_str
-
+                d_cost = Decimal(str(raw_cost).strip())
+                item_cost = str(
+                    d_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                )
             except (ValueError, TypeError):
                 item_cost = str(raw_cost)
 
-        logger.debug(
-            "syncroth:build_whatnot_data_file: Parsed item -> IPN: %s | Title: %s | Qty: %s | Price: %s | Cost: %s",
-            ipn_identifier,
-            title,
-            qty,
-            formatted_price,
-            item_cost,
-        )
-
-        print(
-            f"[DEBUG CSV] IPN: {ipn_identifier} | Type: {whatnot_listing_type} | Raw Price: {raw_price} | Final Price: {formatted_price} | Item Cost: {item_cost}"
-        )
-
         writer.writerow([
-            data_tool_instance.get_parameter_value(
-                part, "Whatnot_Category", "Comics & Manga"
-            ),
-            data_tool_instance.get_parameter_value(
-                part, "Comic Book Age", "Modern Comics"
-            ),
+            get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
+            get_parameter_value(part, "Comic Book Age", "Modern Comics"),
             title,
             desc,
             str(qty),
             whatnot_listing_type,
             formatted_price,
             shipping_profile,
-            data_tool_instance.get_parameter_value(part, "Whatnot_Offerable", "Yes"),
+            get_parameter_value(part, "Whatnot_Offerable", "Yes"),
             "Not Hazmat",
             condition,
             item_cost,

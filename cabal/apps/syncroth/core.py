@@ -1,12 +1,9 @@
-# cabal/apps/syncroth/syncroth.py
-
 import logging
 import re
 from datetime import datetime
+from pathlib import Path
 
-from django.contrib.contenttypes.models import ContentType
-from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
@@ -14,141 +11,41 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import View
 from part.models import Part
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.response import Response
-from rest_framework.views import APIView
 from stock.models import StockItem, StockLocation
 
+from .helpers import (
+    get_actual_quantity,
+    parse_pull_line_consumption,
+)
 from .parsers import (
     build_descriptiononly_data_file,
     build_inventree_data_file,
     build_whatnot_data_file,
 )
-from .utils import DOMAIN
 
 try:
     from common.models import Parameter, ParameterTemplate
 except ImportError:
     from part.models import Parameter, ParameterTemplate
 
-logger = logging.getLogger("inventree")
+logger = logging.getLogger("Syncroth")
+logger.propagate = False
+
+if not logger.handlers:
+    log_file = Path(__file__).parent / "syncroth.log"
+    file_handler = logging.FileHandler(log_file)
+    formatter = logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"
+    )
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class Syncroth(View):
     permission_classes = [IsAuthenticated]
-
-    template_name = "syncroth/data-tool.html"
-
-    def add_domain(self, path):
-        if not path:
-            return ""
-        if path.startswith(("http://", "https://")):
-            return path
-        return f"{DOMAIN}/{path.lstrip('/')}"
-
-    def get_parameter_value(self, part, parameter_name, default=None):
-        try:
-            if hasattr(part, "parameters"):
-                param = part.parameters.filter(
-                    template__name__iexact=parameter_name
-                ).first()
-
-                if param:
-                    return param.data
-
-            # Query lookup
-            content_type = ContentType.objects.get_for_model(part)
-            parameter = Parameter.objects.get(
-                model_type=content_type,
-                model_id=part.pk,
-                template__name__iexact=parameter_name,
-            )
-
-            return parameter.data
-        except Exception as e:
-            logger.warning(f"Error getting parameter '{parameter_name}': {e}")
-
-            return default
-
-    def get_listing_price(self, part, override_param_names=None):
-        """
-        Retrieves the listing price for a part.
-        1. Checks native InvenTree Part pricing first.
-        2. Falls back to parameter overrides (e.g., Whatnot price param) if native price is not set.
-        """
-        # 1. Check Native InvenTree Part Pricing First
-        native_price = None
-
-        # Handle if 'part' is an InvenTree Model instance or API dictionary
-        if hasattr(part, "get_price") and callable(part.get_price):
-            native_price = part.get_price(1)
-        elif isinstance(part, dict):
-            # Checks common InvenTree API pricing keys
-            native_price = (
-                part.get("sale_price") or part.get("price") or part.get("pricing_min")
-            )
-
-        if native_price is not None and str(native_price).strip() != "":
-            try:
-                clean_price = (
-                    str(native_price).replace("$", "").replace(",", "").strip()
-                )
-                price_float = float(clean_price)
-                if price_float > 0:
-                    return price_float
-            except (ValueError, TypeError):
-                pass  # Fallback to parameter lookup below if conversion fails
-
-        # 2. Fallback to Parameter Overrides (e.g., Whatnot parameter)
-        if override_param_names:
-            for param_name in override_param_names:
-                val = self.get_parameter_value(part, param_name)
-
-                if val is not None and str(val).strip() != "":
-                    try:
-                        clean_val = str(val).replace("$", "").replace(",", "").strip()
-
-                        return float(clean_val)
-                    except (ValueError, TypeError):
-                        continue
-
-        return None
-
-    def get_actual_quantity(self, item):
-        if hasattr(item, "_is_pack_inheritance"):
-            return getattr(item, "_pack_qty", 1)
-        if isinstance(item, StockItem):
-            return int(item.quantity)
-        if isinstance(item, Part):
-            stock_total = StockItem.objects.filter(part=item).aggregate(
-                total=Sum("quantity")
-            )["total"]
-            return int(stock_total) if stock_total else 0
-        return 1
-
-    def get_part_images(self, part, max_images=8):
-        images = []
-        if hasattr(part, "attachments"):
-            for attachment in part.attachments.all():
-                fn = attachment.attachment.name.lower()
-                if fn.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif")):
-                    images.append(self.add_domain(attachment.attachment.url))
-        if (
-            part.image
-            and hasattr(part.image, "url")
-            and "placeholder" not in part.image.url.lower()
-        ):
-            images.append(self.add_domain(part.image.url))
-        seen, final = set(), []
-        for img in images:
-            if img not in seen:
-                seen.add(img)
-                final.append(img)
-            if len(final) >= max_images:
-                break
-        return final
-
-    # --- Request Handling ---
+    mode = ""
+    csv_text = ""
 
     def get(self, request):
         return self.process_request(request, request.GET)
@@ -156,307 +53,417 @@ class Syncroth(View):
     def post(self, request):
         return self.process_request(request, request.POST)
 
-    def process_request(self, request, source):
-        ipn_list = request.POST.get("ipn_list") or request.GET.get("ipn_list")
+    def process_ipn_list(self, raw_input):
+        logger.info("process_ipn_list -------- START")
+        self.mode = "manual"
 
-        if ipn_list:
-            request.session["active_ipn_list"] = ipn_list
+        raw_lines = [
+            line.strip() for line in re.split(r"[\n\r,;\t]+", raw_input) if line.strip()
+        ]
+
+        export_items = []
+        pack_consumption = {}
+        pull_consumption = {}
+
+        # logger.info(f"process_ipn_list [raw_lines: {raw_lines}]")
+
+        ipn_lines = []
+
+        for line in raw_lines:
+            if ":" in line or line.startswith("-"):
+                if ":" in line:
+                    clean_pull_line = line.split(":", 1)[1].strip()
+                else:
+                    clean_pull_line = line.lstrip("-").strip()
+
+                logger.info(
+                    f"process_ipn_list:sub pulls [clean_pull_line: {clean_pull_line}]"
+                )
+
+                parsed_dict = parse_pull_line_consumption(clean_pull_line)
+
+                for ipn, qty_deduct in parsed_dict.items():
+                    clean_ipn = ipn.strip().upper()
+
+                    pull_consumption[clean_ipn] = (
+                        pull_consumption.get(clean_ipn, 0) + qty_deduct
+                    )
+            else:
+                ipn_lines.append(line)
+
+        # 1. Process Packs and Standard IPNs
+        for original_ipn in ipn_lines:
+            qty_match = re.search(r"[xX\*](\d+)$", original_ipn)
+            requested_packs = int(qty_match.group(1)) if qty_match else 1
+            clean_entry = re.sub(r"[xX\*]\d+$", "", original_ipn).strip()
+            upper_ipn = clean_entry.upper()
+            pack_match = re.search(r"PACK", upper_ipn)
+
+            # Handle Pack Logic
+            if pack_match:
+                pack_items, updated_consumption = self.handle_packs_ratios(
+                    upper_ipn, clean_entry, pack_match, requested_packs
+                )
+                export_items.extend(pack_items)
+                for k, v in updated_consumption.items():
+                    pack_consumption[k] = pack_consumption.get(k, 0) + v
+                continue
+
+            # Standard Non-Pack Item Fallback
+            try:
+                part = Part.objects.get(IPN=clean_entry)
+                part._pack_qty = requested_packs
+                part._raw_ipn = clean_entry
+                export_items.append(part)
+            except Part.DoesNotExist:
+                logger.warning(f"SKU not found: {clean_entry}")
+                continue
+
+        # 2. Apply Pack Component Deductions
+        for item in export_items[:]:
+            part = item.part if isinstance(item, StockItem) else item
+            raw_ipn = getattr(part, "_raw_ipn", part.IPN)
+            if (
+                not hasattr(part, "_is_pack_inheritance")
+                and raw_ipn in pack_consumption
+            ):
+                deduction = pack_consumption[raw_ipn]
+                if hasattr(part, "_pack_qty"):
+                    part._pack_qty = max(0, getattr(part, "_pack_qty", 1) - deduction)
+
+        # 3. Apply Sub-Box Pull Deductions
+        filtered_export_items = []
+        for item in export_items:
+            if isinstance(item, str):
+                continue
+
+            part_obj = item.part if isinstance(item, StockItem) else item
+            ipn = str(getattr(part_obj, "IPN", "") or "").strip().upper()
+
+            base_qty = get_actual_quantity(item)
+
+            if ipn in pull_consumption:
+                deduction = pull_consumption[ipn]
+                remaining_qty = max(0, base_qty - deduction)
+            else:
+                remaining_qty = base_qty
+
+            if remaining_qty > 0:
+                if isinstance(item, StockItem):
+                    item.quantity = remaining_qty
+
+                part_obj._pack_qty = remaining_qty
+                part_obj.quantity = remaining_qty
+                filtered_export_items.append(item)
+
+        return filtered_export_items
+
+    def process_whatnot_only(self):
+        field = "Listed on WhatNot"
+        export_items = []
+
+        try:
+            template = ParameterTemplate.objects.get(name=field)
+
+            listed_params = Parameter.objects.filter(
+                template=template, data__in=[True, "True", "true", "1"]
+            )
+
+            export_items = list(
+                Part.objects.filter(parameters__in=listed_params).distinct()
+            )
+
+            self.mode = "listed_export"
+        except ParameterTemplate.DoesNotExist:
+            self.mode = "empty_listed"
+
+        return export_items
+
+    def process_location(self, selected_location_id):
+        try:
+            self.mode = "location"
+            return list(
+                StockItem.objects.filter(
+                    location_id=selected_location_id, quantity__gt=0
+                ).values_list("part__IPN", flat=True)
+            )
+        except Exception as e:
+            logger.error(f"Error executing location lookup: {e}")
+            return []
+
+    def process_date_search(self, in_stock_date_param):
+        try:
+            self.mode = "date_search"
+            date_params = Parameter.objects.filter(
+                template_id=68, data__icontains=in_stock_date_param
+            )
+            matching_part_ids = list(date_params.values_list("model_id", flat=True))
+            return list(
+                Part.objects.filter(pk__in=matching_part_ids).values_list(
+                    "IPN", flat=True
+                )
+            )
+        except Exception as e:
+            logger.error(f"Error executing date-only search: {e}")
+            return []
+
+    def handle_packs_ratios(self, upper_ipn, clean_entry, pack_match, requested_packs):
+        # logger.info("handle_packs_ratios -------- START")
+        # logger.info(f"handle_packs_ratios: [upper_ipn: {upper_ipn}]")
+
+        pack_consumption = {}
+        export_items = []
+
+        pack_match_form = re.search(r"[-]?(\d+)PACK", upper_ipn)
+        # logger.info(f"handle_packs_ratios: [pack_match_form: {pack_match_form}]")
+
+        if pack_match_form:
+            pack_start = pack_match_form.start()
+            num_before = pack_match_form.group(1)
+            has_explicit_num = True
+            issues_per_pack = int(num_before)
+            deduction_per_component = issues_per_pack
+        else:
+            pack_start = upper_ipn.find("PACK")
+            has_explicit_num = False
+            issues_per_pack = 1
+            deduction_per_component = 1
+
+        # logger.info(f"handle_packs_ratios: [pack_start: {pack_start}]")
+        # logger.info(
+        #     f"handle_packs_ratios: [has_explicit_num: {has_explicit_num}]"
+        # )
+        # logger.info(
+        #     f"handle_packs_ratios: [issues_per_pack: {issues_per_pack}]"
+        # )
+        # logger.info(
+        #     f"handle_packs_ratios: [deduction_per_component: {deduction_per_component}]"
+        # )
+
+        base_ipn = clean_entry[:pack_start].rstrip("-")
+        after_pack = upper_ipn[pack_match.end() :].strip()
+        cover_letters = "".join([c for c in after_pack if c.isalpha()])
+
+        # logger.info(f"handle_packs_ratios: [base_ipn: {base_ipn}]")
+        # logger.info(f"handle_packs_ratios: [after_pack: {after_pack}]")
+        # logger.info(f"handle_packs_ratios: [cover_letters: {cover_letters}]")
+
+        if not has_explicit_num and cover_letters:
+            issues_per_pack = len(cover_letters)
+
+        if issues_per_pack == 5 and not cover_letters:
+            cover_letters = "A"
+
+        if has_explicit_num:
+            clean_pack_ipn = f"{base_ipn}-{issues_per_pack}PACK{cover_letters}"
+        else:
+            clean_pack_ipn = f"{base_ipn}-PACK{cover_letters}"
+
+        try:
+            base_part = Part.objects.get(IPN=base_ipn)
+
+            pack_components = []
+            pack_covers = []
+            has_ratio = False
+
+            for letter in cover_letters:
+                if not letter.isalpha():
+                    continue
+                target_ipn = base_ipn if letter == "A" else f"{base_ipn}{letter}"
+                try:
+                    comp_part = Part.objects.get(IPN=target_ipn)
+                    pack_components.append(comp_part)
+
+                    text = f"{comp_part.name or ''} {comp_part.description or ''}"
+                    scale_match = re.search(r"1[:/]\s*\d+", text, re.IGNORECASE)
+                    scale = (
+                        scale_match.group(0).upper().replace("/", ":").replace(" ", "")
+                        if scale_match
+                        else None
+                    )
+                    if scale:
+                        has_ratio = True
+
+                    pack_covers.append(letter if not scale else f"{letter} {scale}")
+
+                    total_deduction = deduction_per_component * requested_packs
+                    pack_consumption[target_ipn] = (
+                        pack_consumption.get(target_ipn, 0) + total_deduction
+                    )
+
+                except Part.DoesNotExist:
+                    logger.warning(f"Pack component part not found: {target_ipn}")
+                    continue
+
+            if pack_components:
+                pack_type = "Ratio Pack" if has_ratio else "Variant Pack"
+
+                if has_explicit_num and issues_per_pack == 5:
+                    base_part._pack_display_name = (
+                        f"{issues_per_pack} Issues Cover {cover_letters}"
+                    )
+                else:
+                    base_part._pack_display_name = (
+                        f"{issues_per_pack} Covers [{','.join(pack_covers)}]"
+                    )
+
+                base_part._pack_type = pack_type
+                base_part._pack_components = pack_components
+                base_part._pack_covers = pack_covers
+                base_part._pack_qty = requested_packs
+                base_part._issues_per_pack = issues_per_pack
+                base_part._has_ratio = has_ratio
+                base_part._is_pack_inheritance = True
+                base_part._raw_ipn = base_ipn
+                base_part.IPN = clean_pack_ipn
+                base_part._original_clean_ipn = clean_pack_ipn
+                base_part._clean_base_ipn = base_ipn
+
+                export_items.append(base_part)
+
+        except Part.DoesNotExist:
+            logger.warning(f"Base part not found for pack: {base_ipn}")
+
+        return export_items, pack_consumption
+
+    def handle_csv_parse(
+        self,
+        request,
+        export_items,
+        output_format,
+        whatnot_listing_type,
+        parser_name,
+    ):
+        if export_items:
+            DATA_PARSERS = {
+                "description_only": build_descriptiononly_data_file,
+                "inventree": build_inventree_data_file,
+                "whatnot": lambda items, req: build_whatnot_data_file(
+                    list(items),
+                    request=req,
+                    whatnot_listing_type=whatnot_listing_type,
+                ),
+            }
+
+            parser_func = DATA_PARSERS.get(parser_name, build_inventree_data_file)
+
+            self.csv_text = parser_func(export_items, request)
+
+        if output_format == "csv" and export_items:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"{self.mode or 'export'}_{timestamp}.csv"
+
+            response = HttpResponse(self.csv_text, content_type="text/csv")
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            return response
+
+        return None
+
+    def handle_ajax_response(self, request, export_items):
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            item_ipns = [
+                getattr(
+                    item.part if isinstance(item, StockItem) else item,
+                    "IPN",
+                    "",
+                )
+                for item in export_items
+            ]
+            return JsonResponse({"csv_text": self.csv_text, "items": item_ipns})
+        return None
+
+    def process_request(self, request, source):
+        output_format = source.get("format", "").strip()
+        parser_name = source.get("parser", "whatnot").strip()
+        whatnot_listing_type = source.get("whatnot_listing_type", "Auction")
 
         all_locations = StockLocation.objects.all()
         locations = StockLocation.objects.annotate(
             num_items=Count("stock_items")
         ).filter(num_items__gt=0)
-        mode, export_items = "idle", []
 
+        export_items = []
+
+        # Lookup Types & Parameters
+        ipn_list = source.get("ipn_list", "").strip()
+        sub_box_pulls = source.get("sub_box_pulls", "").strip()
+        packs = source.get("packs", "").strip()
         whatnot_only = source.get("whatnot_only", "").strip().lower() in (
             "1",
             "true",
             "yes",
         )
         selected_location_id = source.get("location", "").strip()
-        url_ipn_list = source.get("ipn_list", "")
-        whatnot_listing_type = source.get("whatnot_listing_type", "Auction")
-        parser_name = source.get("parser", "whatnot").strip()
-        output_format = source.get("format", "").strip()
-        in_stock_date = source.get("in_stock_date", "").strip()
-        # item_cost = source.get("in_stock_date", "").strip()
+        in_stock_date_param = source.get("in_stock_date", "").strip()
 
-        # logger.info("syncroth:process_request:================")
-        # logger.info("syncroth:process_request:request: %s", request)
-        # logger.info("syncroth:process_request:source: %s", source)
+        # =========================================================================
+        # UNIFY INPUT PARAMETERS INTO A SINGLE IPN_LIST
+        # =========================================================================
+        extra_ipns = []
 
-        # logger.info("syncroth:process_request:ipn_list: %s", ipn_list)
-        # logger.info("syncroth:process_request:whatnot_only: %s", whatnot_only)
-        # logger.info(
-        #     "syncroth:process_request:selected_location_id: %s",
-        #     selected_location_id,
-        # )
-        # logger.info("syncroth:process_request:url_ipn_list: %s", url_ipn_list)
-        # logger.info(
-        #     "syncroth:process_request:whatnot_listing_type: %s",
-        #     whatnot_listing_type,
-        # )
-        # logger.info("syncroth:process_request:parser_name: %s", parser_name)
-        # logger.info("syncroth:process_request:output_format: %s", output_format)
-        # logger.info("syncroth:process_request:in_stock_date: %s", in_stock_date)
-        # logger.info("syncroth:process_request:================")
+        # 1. Process Packs parameter
+        if packs:
+            extra_ipns.append(packs)
 
-        # 1. Primary Lookups (Manual Textarea List -> WhatNot -> Location -> Date-Only)
-        if url_ipn_list:
-            mode = "manual"
-            raw_ipns = [
-                ipn.strip()
-                for ipn in re.split(r"[\n\r,;\t]+", url_ipn_list)
-                if ipn.strip()
-            ]
-
-            export_items = []
-            pack_consumption = {}
-
-            for original_ipn in raw_ipns:
-                # 1. Extract and strip any trailing quantity multiplier (e.g. x2, X3, *2)
-                qty_match = re.search(r"[xX\*](\d+)$", original_ipn)
-                requested_packs = int(qty_match.group(1)) if qty_match else 1
-
-                # Clean entry string without trailing quantity
-                clean_entry = re.sub(r"[xX\*]\d+$", "", original_ipn).strip()
-                upper_ipn = clean_entry.upper()
-
-                pack_match = re.search(r"PACK", upper_ipn)
-
-                if pack_match:
-                    pack_match_form = re.search(r"[-]?(\d+)PACK", upper_ipn)
-
-                    if pack_match_form:
-                        pack_start = pack_match_form.start()
-                        num_before = pack_match_form.group(1)
-                        has_explicit_num = True
-                        issues_per_pack = int(num_before)
-                        deduction_per_component = issues_per_pack
+        # 2. Process Sub-Box Pulls parameter (ensure SUB: prefix for pull lines if missing prefix)
+        if sub_box_pulls:
+            pull_lines = []
+            for line in re.split(r"[\n\r]+", sub_box_pulls):
+                line_str = line.strip()
+                if line_str:
+                    if ":" not in line_str and not line_str.startswith("-"):
+                        pull_lines.append(f"SUB: {line_str}")
                     else:
-                        pack_start = upper_ipn.find("PACK")
-                        has_explicit_num = False
-                        issues_per_pack = 1
-                        deduction_per_component = 1
+                        pull_lines.append(line_str)
+            if pull_lines:
+                extra_ipns.append("\n".join(pull_lines))
 
-                    base_ipn = clean_entry[:pack_start].rstrip("-")
+        # 3. Pull IPNs from Location filter
+        if selected_location_id:
+            loc_ipns = self.process_location(selected_location_id)
+            extra_ipns.extend([ipn for ipn in loc_ipns if ipn])
 
-                    after_pack = upper_ipn[pack_match.end() :].strip()
-                    cover_letters = "".join([c for c in after_pack if c.isalpha()])
+        # 4. Pull IPNs from In-Stock Date filter
+        if in_stock_date_param:
+            date_ipns = self.process_date_search(in_stock_date_param)
+            extra_ipns.extend([ipn for ipn in date_ipns if ipn])
 
-                    if not has_explicit_num and cover_letters:
-                        issues_per_pack = len(cover_letters)
-
-                    if issues_per_pack == 5 and not cover_letters:
-                        cover_letters = "A"
-
-                    if has_explicit_num:
-                        clean_pack_ipn = (
-                            f"{base_ipn}-{issues_per_pack}PACK{cover_letters}"
-                        )
-                    else:
-                        clean_pack_ipn = f"{base_ipn}-PACK{cover_letters}"
-
-                    try:
-                        base_part = Part.objects.get(IPN=base_ipn)
-
-                        pack_components = []
-                        pack_covers = []
-                        has_ratio = False
-
-                        for letter in cover_letters:
-                            if not letter.isalpha():
-                                continue
-                            target_ipn = (
-                                base_ipn if letter == "A" else f"{base_ipn}{letter}"
-                            )
-                            try:
-                                comp_part = Part.objects.get(IPN=target_ipn)
-                                pack_components.append(comp_part)
-
-                                text = f"{comp_part.name or ''} {comp_part.description or ''}"
-                                scale_match = re.search(
-                                    r"1[:/]\s*\d+", text, re.IGNORECASE
-                                )
-                                scale = (
-                                    scale_match.group(0)
-                                    .upper()
-                                    .replace("/", ":")
-                                    .replace(" ", "")
-                                    if scale_match
-                                    else None
-                                )
-                                if scale:
-                                    has_ratio = True
-
-                                pack_covers.append(
-                                    letter if not scale else f"{letter} {scale}"
-                                )
-
-                                total_deduction = (
-                                    deduction_per_component * requested_packs
-                                )
-                                pack_consumption[target_ipn] = (
-                                    pack_consumption.get(target_ipn, 0)
-                                    + total_deduction
-                                )
-
-                            except Part.DoesNotExist:
-                                logger.warning(
-                                    f"Pack component part not found: {target_ipn}"
-                                )
-
-                                continue
-
-                        if pack_components:
-                            pack_type = "Ratio Pack" if has_ratio else "Variant Pack"
-
-                            if has_explicit_num and issues_per_pack == 5:
-                                base_part._pack_display_name = (
-                                    f"{issues_per_pack} Issues Cover {cover_letters}"
-                                )
-                            else:
-                                base_part._pack_display_name = f"{issues_per_pack} Covers [{','.join(pack_covers)}]"
-
-                            base_part._pack_type = pack_type
-                            base_part._pack_components = pack_components
-                            base_part._pack_covers = pack_covers
-                            base_part._pack_qty = requested_packs
-                            base_part._issues_per_pack = issues_per_pack
-                            base_part._has_ratio = has_ratio
-                            base_part._is_pack_inheritance = True
-                            base_part.IPN = clean_pack_ipn
-                            base_part._original_clean_ipn = clean_pack_ipn
-                            base_part._clean_base_ipn = base_ipn
-
-                            export_items.append(base_part)
-                            continue
-
-                    except Part.DoesNotExist:
-                        logger.warning(f"Base part not found for pack: {base_ipn}")
-
-                # Standard Non-Pack Item Fallback
-                try:
-                    part = Part.objects.get(IPN=clean_entry)
-                    part._pack_qty = requested_packs
-                    export_items.append(part)
-                except Part.DoesNotExist:
-                    logger.warning(f"SKU not found: {clean_entry}")
-
-                    continue
-
-            for item in export_items[:]:
-                part = item.part if isinstance(item, StockItem) else item
-                if (
-                    not hasattr(part, "_is_pack_inheritance")
-                    and part.IPN in pack_consumption
-                ):
-                    deduction = pack_consumption[part.IPN]
-                    if hasattr(part, "_pack_qty"):
-                        part._pack_qty = max(
-                            0, getattr(part, "_pack_qty", 1) - deduction
-                        )
-
-        elif whatnot_only:
-            field = "Listed on WhatNot"
-
-            try:
-                template = ParameterTemplate.objects.get(name=field)
-                # logger.info("syncroth:process_request:whatnot_only:template %s", template)
-
-                listed_params = Parameter.objects.filter(
-                    template=template, data__in=[True, "True", "true", "1"]
-                )
-                # logger.info("syncroth:process_request:whatnot_only:listed_params %s", listed_params)
-
-                export_items = list(
-                    Part.objects.filter(parameters__in=listed_params).distinct()
-                )
-                # logger.info("syncroth:process_request:whatnot_only:export_items %s", export_items)
-
-                mode = "listed_export"
-            except ParameterTemplate.DoesNotExist:
-                mode = "empty_listed"
-
-        elif selected_location_id:
-            try:
-                location_obj = StockLocation.objects.get(id=selected_location_id)
-                export_items = list(
-                    StockItem.objects.filter(
-                        location=location_obj, quantity__gt=0
-                    ).select_related("part", "part__category", "part__default_location")
-                )
-                mode = "location"
-            except StockLocation.DoesNotExist:
-                pass
-
-        # Fallback: Date-only search
-        elif in_stock_date:
-            try:
-                date_params = Parameter.objects.filter(
-                    template_id=68, data__icontains=in_stock_date
-                )
-                matching_part_ids = list(date_params.values_list("model_id", flat=True))
-                export_items = list(Part.objects.filter(pk__in=matching_part_ids))
-                mode = "date_search"
-            except Exception as e:
-                logger.error(f"Error executing date-only search: {e}")
-
-        # 2. Refinement Step: Narrow down ONLY IF NOT MANUAL
-        if in_stock_date and export_items and mode not in ("date_search", "manual"):
-            try:
-                date_params = Parameter.objects.filter(
-                    template_id=68, data__icontains=in_stock_date
-                )
-                matching_part_ids = set(date_params.values_list("model_id", flat=True))
-
-                filtered_items = []
-
-                for item in export_items:
-                    part_pk = item.part.pk if isinstance(item, StockItem) else item.pk
-
-                    if part_pk in matching_part_ids:
-                        filtered_items.append(item)
-
-                export_items = filtered_items
-            except Exception as e:
-                logger.error(f"Error filtering by In Stock Date: {e}")
-
-        # --- CSV Generation & Response ---
-        csv_text = ""
-        if export_items:
-            DATA_PARSERS = {
-                "description_only": build_descriptiononly_data_file,
-                "inventree": build_inventree_data_file,
-                "whatnot": lambda items, req: build_whatnot_data_file(
-                    items,
-                    request=req,
-                    data_tool_instance=self,
-                    whatnot_listing_type=whatnot_listing_type,
-                ),
-            }
-            parser_func = DATA_PARSERS.get(parser_name, build_inventree_data_file)
-            csv_text = parser_func(export_items, request)
-
-        if output_format == "csv" and export_items:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-            response = HttpResponse(csv_text, content_type="text/csv")
-
-            response["Content-Disposition"] = (
-                f'attachment; filename="{mode}_{timestamp}.csv"'
+        # 5. Combine extra IPNs into the manual ipn_list
+        if extra_ipns:
+            combined_extra = "\n".join(extra_ipns)
+            ipn_list = (
+                f"{ipn_list}\n{combined_extra}".strip() if ipn_list else combined_extra
             )
 
-            return response
+        # logger.info(f"process_request [ipn_list: {ipn_list}]")
 
-        # Safe AJAX response
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            item_ipns = [
-                getattr(item.part if isinstance(item, StockItem) else item, "IPN", "")
-                for item in export_items
-            ]
+        # Save the unified list into session
+        if ipn_list:
+            request.session["active_ipn_list"] = ipn_list
 
-            return JsonResponse({"csv_text": csv_text, "items": item_ipns})
+        # =========================================================================
+        # EXECUTE UNIFIED LOOKUP
+        # =========================================================================
+        if ipn_list:
+            export_items = self.process_ipn_list(ipn_list)
+        elif whatnot_only:
+            export_items = self.process_whatnot_only()
+
+        # 3. Handle CSV Parse / Download Response
+        csv_response = self.handle_csv_parse(
+            request,
+            export_items,
+            output_format,
+            whatnot_listing_type,
+            parser_name,
+        )
+        if csv_response:
+            return csv_response
+
+        # 4. Safe AJAX response
+        ajax_response = self.handle_ajax_response(request, export_items)
+        if ajax_response:
+            return ajax_response
 
         ipn_items = [
             getattr(item.part if isinstance(item, StockItem) else item, "IPN", "")
@@ -468,71 +475,14 @@ class Syncroth(View):
             "locations": locations,
             "incomplete_parts_list": "\n".join(ipn_items) if export_items else "",
             "parts_count": len(export_items),
-            "csv_text": csv_text,
-            "mode": mode,
+            "csv_text": self.csv_text,
+            "mode": self.mode,
             "parser_name": parser_name,
             "whatnot_listing_type": whatnot_listing_type,
             "selected_location": selected_location_id,
-            "selected_in_stock_date": in_stock_date,
+            "selected_in_stock_date": in_stock_date_param,
         }
 
-        # Store items on request object so helper views like WeeklyReportPDFView can access them
         request.export_items = export_items
 
-        return render(request, self.template_name, context)
-
-
-class MoveStockItems(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request, *args, **kwargs):
-        target_location_raw, ipn_list_raw = (
-            request.data.get("location"),
-            request.data.get("ipns", ""),
-        )
-        is_dry_run, ipns = (
-            request.data.get("dry_run", False),
-            [ipn.strip() for ipn in ipn_list_raw.split("\n") if ipn.strip()],
-        )
-        try:
-            if str(target_location_raw).isdigit():
-                new_location = StockLocation.objects.get(id=int(target_location_raw))
-            else:
-                new_location = StockLocation.objects.get(
-                    name__iexact=str(target_location_raw).strip()
-                )
-
-            stock_items = StockItem.objects.filter(part__IPN__in=ipns, quantity__gt=0)
-            items_list = []
-            for item in stock_items:
-                items_list.append({
-                    "sku": item.part.IPN,
-                    "old_loc": item.location.name if item.location else "No Location",
-                    "new_loc": new_location.name,
-                })
-
-            if not is_dry_run:
-                with transaction.atomic():
-                    for item in stock_items:
-                        item.move(
-                            new_location,
-                            notes="Bulk moved via Syncroth",
-                            user=request.user,
-                        )
-
-            return Response({
-                "status": "success",
-                "dry_run": is_dry_run,
-                "count": len(items_list),
-                "items": items_list,
-            })
-        except StockLocation.DoesNotExist:
-            return Response(
-                {
-                    "status": "error",
-                    "message": f"Target location '{target_location_raw}' was not found.",
-                },
-                status=400,
-            )
-        except Exception as e:
-            return Response({"status": "error", "message": str(e)}, status=400)
+        return render(request, "syncroth/data-tool.html", context)
