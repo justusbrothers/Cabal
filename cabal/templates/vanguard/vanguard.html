@@ -188,27 +188,24 @@
 <script src="{% static 'plugins/cabal/cabal/js/vanguard/recommendations.js' %}"></script>
 <script>
 function sendToSyncroth() {
-    // 2. Retrieve CSRF token from the existing page form
+    const ipnTextareaValue = document.getElementById('ipn_list')?.value || '';
+    const packsValue = document.getElementById('packs')?.value || '';
+    const subBoxPullsValue = document.getElementById('sub_box_pulls')?.value || '';
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
-
-    // 3. Create a temporary hidden form
     const form = document.createElement('form');
           form.method = 'POST';
           form.action = '/plugin/cabal/syncroth/';
-
-    // 4. Key-Value mapping for payload
     const payload = {
         'csrfmiddlewaretoken': csrfToken,
         'export_action': 'download_csv',
         'format': 'csv',
-        'ipn_list': ipnTextarea,
-        'sub_box_pulls': subBoxPulls,
-        'packs': packs,
+        'ipn_list': ipnTextareaValue,
+        'sub_box_pulls': subBoxPullsValue,
+        'packs': packsValue,
         'parser': 'whatnot',
         'whatnot_listing_type': 'Auction'
     };
 
-    // 5. Append inputs to form
     for (const [key, value] of Object.entries(payload)) {
         const input = document.createElement('input');
               input.type = 'hidden';

@@ -14,9 +14,7 @@ const filterInput = document.getElementById('ipn-filter-input');
 const ipnTextarea = document.getElementById('ipn_list');
 const lookupDateBtn = document.getElementById('btn-lookup-date');
 const lookupDateInput = document.getElementById('lookup_date');
-const packs = document.getElementById('packs');
 const sortBtn = document.getElementById('btn-sort-ipn');
-const subBoxPulls = document.getElementById('sub_box_pulls');
 
 const STORAGE_IPN_CONTENT_KEY = 'vanguard_ipn_content_v1';
 const STORAGE_KEY = 'vanguard_ipn_timestamps_v1';
