@@ -89,12 +89,23 @@ def get_listing_price(part, override_param_names=None):
 
 
 def get_actual_quantity(item):
+    # 1. Prioritize explicit in-memory deduction overrides
+    if hasattr(item, "_override_qty"):
+        return item._override_qty
+
+    part_obj = getattr(item, "part", item)
+    if hasattr(part_obj, "_override_qty"):
+        return part_obj._override_qty
+
+    # 2. Check existing pack inheritance logic
     if hasattr(item, "_is_pack_inheritance"):
         return getattr(item, "_pack_qty", 1)
 
+    # 3. Handle StockItem instances
     if isinstance(item, StockItem):
         return int(item.quantity)
 
+    # 4. Handle Part instances (DB aggregate fallback)
     if isinstance(item, Part):
         stock_total = StockItem.objects.filter(part=item).aggregate(
             total=Sum("quantity")

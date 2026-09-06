@@ -168,12 +168,17 @@ class Syncroth(View):
                 if isinstance(item, StockItem):
                     item.quantity = remaining_qty
 
+                # Explicitly flag the in-memory override for get_actual_quantity()
+                item._override_qty = remaining_qty
+                part_obj._override_qty = remaining_qty
+
                 part_obj._pack_qty = remaining_qty
+                part_obj._deducted_qty = remaining_qty
                 part_obj.quantity = remaining_qty
 
                 filtered_export_items.append(item)
 
-        logger.info(f"filtered_export_items: {filtered_export_items}]")
+        # logger.info(f"filtered_export_items: {filtered_export_items}]")
 
         return filtered_export_items
 
