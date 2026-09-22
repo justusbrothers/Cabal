@@ -191,6 +191,7 @@ class Vanguard(View):
 
         # logger.info(
         #     f"🔍 [Vanguard] items after 'for pack_line in parsed_packs:': {items}"
+        #     f"🔍 [Vanguard] Preparing to parse PDF (sub_pulls_raw):': {sub_pulls_raw}"
         # )
 
         # Delegate PDF building and HTTP response generation

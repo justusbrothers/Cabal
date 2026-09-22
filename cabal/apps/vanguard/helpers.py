@@ -591,39 +591,67 @@ class VanguardParser:
         Returns a float representing the price.
         """
         clean_ipn = ipn.strip() if ipn else ""
+
         if not clean_ipn or Part is None:
             return 0.00
 
         part = VanguardParser.get_inventree_part_obj(clean_ipn)
+        # logger.info(
+        #     f"🔍 [VanguardParser:get_book_price] part: {part}"
+        # )
+
         if not part:
             return 0.00
 
-        # 1. Check direct attributes on Part if available
-        for attr in ["selling_price", "price", "default_price", "cost"]:
-            if hasattr(part, attr):
-                val = getattr(part, attr)
-                if val is not None:
-                    try:
+        # 1. Check InvenTree Sale Price breaks via Django's app registry
+        try:
+            from django.apps import apps
+
+            PartSellPriceBreak = apps.get_model("part", "PartSellPriceBreak")
+
+            if PartSellPriceBreak:
+                sale_prices = PartSellPriceBreak.objects.filter(part=part.pk)
+
+                for sp in sale_prices:
+                    val = getattr(sp, "price", None)
+                    if val is not None:
+                        if hasattr(val, "amount"):
+                            val = val.amount
+
+                        # logger.info(
+                        #     f"🔍 [VanguardParser:get_book_price] step 1 return: sale price break val: {val}"
+                        # )
                         return float(val)
-                    except (ValueError, TypeError):
-                        pass
+        except Exception as e:
+            logger.debug(
+                f"🔍 [VanguardParser:get_book_price] step 1 lookup failed: {e}"
+            )
+            pass
 
         # 2. Check Part Parameters if Parameter model is available
         if Parameter is not None:
             try:
                 params = Parameter.objects.filter(model_id=part.pk)
+
                 for param in params:
                     template_name = ""
+
                     if hasattr(param, "template") and param.template:
                         template_name = str(getattr(param.template, "name", "")).lower()
 
                     data_str = str(getattr(param, "data", "")).lower()
+
                     if any(
                         term in template_name
                         for term in ["price", "retail", "cost", "msrp"]
                     ):
                         match = re.search(r"(\d+(?:\.\d+)?)", data_str)
+
                         if match:
+                            # logger.info(
+                            #     f"🔍 [VanguardParser:get_book_price] step 2 return: match: {match} | match.group(1): {match.group(1)}"
+                            # )
+
                             return float(match.group(1))
             except Exception:
                 pass

@@ -29,7 +29,8 @@ logger.propagate = False
 
 def generate_pdf_response(items, sub_pulls_raw):
     """Builds the PDF document using ReportLab and returns an HttpResponse."""
-    # logger.info(f"🔍 [Vanguard:generate_pdf_response] items: {items} | sub_pulls_raw: {sub_pulls_raw}")
+    # logger.info(f"🔍 [Vanguard:generate_pdf_response] items: {items}")
+    # logger.info(f"🔍 [Vanguard:generate_pdf_response] sub_pulls_raw: {sub_pulls_raw}")
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
