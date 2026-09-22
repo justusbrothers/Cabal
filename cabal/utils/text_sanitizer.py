@@ -1,7 +1,10 @@
 # cabal/utils/text_sanitizer.py
 
+import logging
 import re
 import unicodedata
+
+logger = logging.getLogger("inventree")
 
 
 def fix_word_case(match):
@@ -15,10 +18,14 @@ def fix_word_case(match):
 
 def clean_text(text: str, ascii_only: bool = False) -> str:
     """Global helper to repair encoding glitches, replace corrupted symbols,
-
     fix mid-word casing (e.g. 'JiméNez' -> 'Jiménez'), and normalize titles
     and descriptions across all Cabal tools.
     """
+
+    # logger.info(
+    #     f"Cabal.utils: clean_text (as param): text: {text}"
+    # )
+
     if not text or not isinstance(text, str):
         return text if text is not None else ""
 
@@ -27,6 +34,10 @@ def clean_text(text: str, ascii_only: bool = False) -> str:
         text = text.encode("latin-1").decode("utf-8")
     except (UnicodeEncodeError, UnicodeDecodeError):
         pass
+
+    # logger.info(
+    #     f"Cabal.utils: clean_text (after step 1): text: {text}"
+    # )
 
     # 2. Fix specific corrupted strings
     known_replacements = {
@@ -37,17 +48,33 @@ def clean_text(text: str, ascii_only: bool = False) -> str:
     for bad_str, good_str in known_replacements.items():
         text = text.replace(bad_str, good_str)
 
+    # logger.info(
+    #     f"Cabal.utils: clean_text (after step 2): text: {text}"
+    # )
+
     # 3. Unicode Normalization (NFC joins base characters + accents)
     text = unicodedata.normalize("NFC", text)
 
+    # logger.info(
+    #     f"Cabal.utils: clean_text (after step 3): text: {text}"
+    # )
+
     # 4. Fix mid-word casing corruption (e.g. "JiméNez" -> "Jiménez")
-    text = re.sub(r"\b[a-zA-Z\u00C0-\u024F]+\b", fix_word_case, text)
+    # text = re.sub(r"\b[a-zA-Z\u00C0-\u024F]+\b", fix_word_case, text)
+
+    # logger.info(
+    #     f"Cabal.utils: clean_text (after step 4): text: {text}"
+    # )
 
     # 5. Optional: Convert accents to ASCII for font compatibility
     if ascii_only:
         text = (
             unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("utf-8")
         )
+
+    # logger.info(
+    #     f"Cabal.utils: clean_text (after step 5): text: {text}"
+    # )
 
     # 6. Clean up redundant whitespace
     return re.sub(r"\s+", " ", text).strip()
