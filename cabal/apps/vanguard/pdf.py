@@ -101,44 +101,59 @@ def generate_pdf_response(items, sub_pulls_raw):
     story.append(Spacer(1, 10))
     story.append(Paragraph("2. Packs to Assemble", h2_style))
 
+    pack_data_list = []
+
+    # 1. Collect all pack items into a list first
     for item in items:
         title, ipn, is_pack = VanguardParser.get_item_data(item)
 
         if is_pack:
-            pack_count += 1
-            # logger.info(f"🔍 [Vanguard:generate_pdf_response] pack_count: {pack_count}")
-
-            pack_block = [Paragraph(f"PACK #{pack_count}: {title}", h3_style)]
-            # logger.info(f"🔍 [Vanguard:generate_pdf_response] pack_block: {pack_block}")
-
             components = VanguardParser.get_pack_components(item)
-            # logger.info(f"🔍 [Vanguard:generate_pdf_response] components: {components}")
+            # logger.info(f"🔍 [Vanguard:generate_pdf_response] Collected pack: {title}")
 
-            if components:
-                comp_table_data = [
-                    [
-                        Paragraph("<b>Pull</b>", body_style),
-                        Paragraph("<b>Required Issue</b>", body_style),
-                    ]
+            pack_data_list.append({"title": title, "components": components})
+
+    # 2. Sort alphabetically by title (case-insensitive)
+    pack_data_list.sort(key=lambda x: x["title"].lower())
+
+    pack_count = 0
+
+    # 3. Build blocks and append to story in alphabetical order
+    for pack_data in pack_data_list:
+        pack_count += 1
+        title = pack_data["title"]
+        components = pack_data["components"]
+
+        # logger.info(f"🔍 [Vanguard:generate_pdf_response] sorted pack_count: {pack_count} for {title}")
+
+        pack_block = [Paragraph(f"PACK #{pack_count}: {title}", h3_style)]
+
+        if components:
+            comp_table_data = [
+                [
+                    Paragraph("<b>Pull</b>", body_style),
+                    Paragraph("<b>Required Issue</b>", body_style),
                 ]
+            ]
 
-                for comp in components:
-                    comp_table_data.append([
-                        PrintableCheckbox(size=14),
-                        Paragraph(comp, body_style),
-                    ])
+            for comp in components:
+                comp_table_data.append([
+                    PrintableCheckbox(size=14),
+                    Paragraph(comp, body_style),
+                ])
 
-                ct = Table(comp_table_data, colWidths=[30, 510])
-                ct.setStyle(
-                    TableStyle([
-                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ECF0F1")),
-                        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BDC3C7")),
-                        ("ALIGN", (0, 0), (0, -1), "CENTER"),
-                        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ])
-                )
-                pack_block.append(ct)
-            story.append(KeepTogether(pack_block))
+            ct = Table(comp_table_data, colWidths=[30, 510])
+            ct.setStyle(
+                TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ECF0F1")),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BDC3C7")),
+                    ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ])
+            )
+            pack_block.append(ct)
+
+        story.append(KeepTogether(pack_block))
 
     if pack_count == 0:
         story.append(Paragraph("No pack assemblies detected.", body_style))
