@@ -661,11 +661,40 @@ document.getElementById('btnExcel').addEventListener('click', () => {
       ["Qty", "Comic Title", "Publisher", "Lunar Code", "FOC Date", "Price"]
     ];
 
+    let totalQty = 0;
+    let rawTotalPrice = 0;
+
     custObj.items.forEach(i => {
+      totalQty += Number(i.qty) || 0;
+      rawTotalPrice += Number(i.price) || 0;
       sheetData.push([i.qty, i.comic, i.publisher, i.lunar, i.focDate, `$${i.price}`]);
     });
 
+    // Calculate total discounted price (90% of the sum)
+    const discountedTotalPrice = rawTotalPrice * 0.9;
+
+    // Create the total row
+    const totalRow = new Array(6).fill("");
+    totalRow[0] = totalQty;
+    totalRow[1] = "Total (10% Discount Applied)";
+    totalRow[5] = `$${discountedTotalPrice.toFixed(2)}`;
+
+    sheetData.push(totalRow);
+
     const ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+    // --- Auto-fit Column Widths ---
+    const colWidths = sheetData.reduce((acc, row) => {
+      row.forEach((cell, colIndex) => {
+        const cellLength = cell !== undefined && cell !== null ? String(cell).length : 0;
+        acc[colIndex] = Math.max(acc[colIndex] || 10, cellLength + 3); // +3 adds breathing room/padding
+      });
+      return acc;
+    }, []);
+
+    ws['!cols'] = colWidths.map(w => ({ wch: w }));
+    // -----------------------------
+
     const sheetName = customer.substring(0, 31).replace(/[\\\?\*\/\[\]]/g, "");
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
   });
