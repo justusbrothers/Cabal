@@ -41,9 +41,18 @@ def clean_text(text: str, ascii_only: bool = False) -> str:
 
     # 2. Fix specific corrupted strings
     known_replacements = {
+        "Benoît": "Benoit",
         "Šejić": "Sejic",
         "šEji■": "Sejic",
         "Ribić": "Ribic",
+        "Fernández": "Fernandez",
+        "BjĂ¶rn": "Bjorn",
+        "López": "Lopez",
+        "—": "&mdash;",
+        "“": '"',
+        "”": '"',
+        "‘": "'",
+        "’": "'",
     }
     for bad_str, good_str in known_replacements.items():
         text = text.replace(bad_str, good_str)
