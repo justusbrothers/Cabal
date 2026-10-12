@@ -7,7 +7,10 @@ import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from cabal.utils import normalize_title_trailing_the
+from cabal.utils import (
+    clean_text,
+    normalize_title_trailing_the,
+)
 
 from .helpers import (
     get_actual_quantity,
@@ -465,8 +468,8 @@ def build_whatnot_data_file(
         writer.writerow([
             get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
             get_parameter_value(part, "Comic Book Age", "Modern Comics"),
-            title,
-            desc,
+            clean_text(title),
+            clean_text(desc),
             str(qty),
             whatnot_listing_type,
             formatted_price,

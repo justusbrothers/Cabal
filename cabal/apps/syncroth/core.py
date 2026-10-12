@@ -377,7 +377,13 @@ class Syncroth(View):
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename = f"{self.mode or 'export'}_{timestamp}.csv"
 
-            response = HttpResponse(self.csv_text, content_type="text/csv")
+            csv_content = (
+                "\ufeff" + self.csv_text
+                if not self.csv_text.startswith("\ufeff")
+                else self.csv_text
+            )
+
+            response = HttpResponse(csv_content, content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="{filename}"'
             return response
 
