@@ -50,6 +50,12 @@
             </li>
 
             <li class="d-flex align-items-stretch">
+                <button class="nav-tab-btn d-flex align-items-center px-3 border-0 bg-transparent h-100 position-relative" data-target="tab-oracle">
+                    Oracle
+                </button>
+            </li>
+
+            <li class="d-flex align-items-stretch">
                 <button class="nav-tab-btn d-flex align-items-center px-3 border-0 bg-transparent h-100 position-relative" data-target="tab-dewey">
                     Dewey
                 </button>
@@ -143,6 +149,13 @@
         id="tab-avisia"
         class="tab-panel w-100 h-100 border-0"
         src="{% url 'plugin:cabal:avisia' %}"
+        loading="lazy">
+    </iframe>
+
+    <iframe
+        id="tab-oracle"
+        class="tab-panel w-100 h-100 border-0"
+        src="{% url 'plugin:cabal:oracle' %}"
         loading="lazy">
     </iframe>
 
