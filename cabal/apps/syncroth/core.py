@@ -64,6 +64,7 @@ class Syncroth(View):
         export_items = []
         pack_consumption = {}
         pull_consumption = {}
+        subscriber_pulls = {}
 
         # logger.info(f"process_ipn_list [raw_lines: {raw_lines}]")
 
@@ -72,22 +73,29 @@ class Syncroth(View):
         for line in raw_lines:
             if ":" in line or line.startswith("-"):
                 if ":" in line:
-                    clean_pull_line = line.split(":", 1)[1].strip()
+                    sub_name, clean_pull_line = line.split(":", 1)
+                    sub_name = sub_name.strip()
+                    clean_pull_line = clean_pull_line.strip()
                 else:
+                    sub_name = None
                     clean_pull_line = line.lstrip("-").strip()
-
-                # logger.info(f"process_ipn_list:sub pulls [clean_pull_line: {clean_pull_line}]")
 
                 parsed_dict = parse_pull_line_consumption(clean_pull_line)
 
                 for ipn, qty_deduct in parsed_dict.items():
                     clean_ipn = ipn.strip().upper()
 
-                    # logger.info(f"clean_ipn: {clean_ipn} qty_deduct: {qty_deduct}")
-
                     pull_consumption[clean_ipn] = (
                         pull_consumption.get(clean_ipn, 0) + qty_deduct
                     )
+
+                    # Group by subscriber if a sub name was provided
+                    if sub_name:
+                        if sub_name not in subscriber_pulls:
+                            subscriber_pulls[sub_name] = []
+                        # Add the IPN once per deduction quantity
+                        for _ in range(qty_deduct):
+                            subscriber_pulls[sub_name].append(clean_ipn)
             else:
                 ipn_lines.append(line)
 
@@ -119,6 +127,49 @@ class Syncroth(View):
                 logger.warning(f"SKU not found: {clean_entry}")
                 continue
 
+        # 1.5. Build Virtual Custom Subscriber Packs for Whatnot Export
+        for sub_name, ipn_list in subscriber_pulls.items():
+            comp_parts = []
+            for ipn in ipn_list:
+                try:
+                    part_obj = Part.objects.get(IPN=ipn)
+                    comp_parts.append(part_obj)
+                except Part.DoesNotExist:
+                    logger.warning(f"Subscriber pack part not found for IPN: {ipn}")
+
+            if comp_parts:
+                # Use a fresh, neutral base reference (or duplicate/clone attributes)
+                # so we don't accidentally include the parent title inside its own components.
+                base_part = comp_parts[0]
+
+                # Create a dedicated virtual wrapper object or clone attributes
+                virtual_pack = type("VirtualPack", (object,), {})()
+                virtual_pack.pk = f"sub_{sub_name.lower()}"
+                virtual_pack.IPN = f"SUB_BUNDLE_{sub_name.upper()}"
+                virtual_pack.name = f"{sub_name}'s Pull List"
+                virtual_pack.description = (
+                    f"Custom weekly pull list bundle for {sub_name}."
+                )
+                virtual_pack.category = getattr(base_part, "category", None)
+                virtual_pack.default_location = getattr(
+                    base_part, "default_location", None
+                )
+
+                # Set pack metadata attributes
+                virtual_pack._is_pack_inheritance = True
+                virtual_pack._pack_components = (
+                    comp_parts  # Only real comic parts here!
+                )
+                virtual_pack._pack_qty = 1
+                virtual_pack._issues_per_pack = len(comp_parts)
+                virtual_pack._pack_type = "Subscriber Pull Bundle"
+                virtual_pack._pack_display_name = (
+                    f"{sub_name}'s Pull List - {len(comp_parts)} Issues"
+                )
+                virtual_pack._original_clean_ipn = f"SUB_BUNDLE_{sub_name.upper()}"
+
+                export_items.append(virtual_pack)
+
         # 2. Apply Pack Component Deductions
         for item in export_items[:]:
             part = item.part if isinstance(item, StockItem) else item
@@ -144,41 +195,23 @@ class Syncroth(View):
             ipn = str(getattr(part_obj, "IPN", "") or "").strip().upper()
             base_qty = get_actual_quantity(item)
 
-            # logger.info(
-            #     f"process_ipn_list: Step 3 [ipn: {ipn}] "
-            #     f"pull_consumption: {pull_consumption} "
-            #     f"base_qty: {base_qty} "
-            # )
-
             if ipn in pull_consumption:
                 deduction = pull_consumption[ipn]
-
                 remaining_qty = max(0, base_qty - deduction)
-
-                logger.info(
-                    f"process_ipn_list: [ipn: {ipn} "
-                    f"deduction: {deduction} "
-                    f"remaining_qty: {remaining_qty}] "
-                )
             else:
                 remaining_qty = base_qty
 
-            # logger.info(f"process_ipn_list: Step 3 [remaining_qty: {remaining_qty}]")
-            if remaining_qty > 0:
+            if remaining_qty > 0 or getattr(part_obj, "_is_pack_inheritance", False):
                 if isinstance(item, StockItem):
                     item.quantity = remaining_qty
 
-                # Explicitly flag the in-memory override for get_actual_quantity()
                 item._override_qty = remaining_qty
                 part_obj._override_qty = remaining_qty
-
                 part_obj._pack_qty = remaining_qty
                 part_obj._deducted_qty = remaining_qty
                 part_obj.quantity = remaining_qty
 
                 filtered_export_items.append(item)
-
-        # logger.info(f"filtered_export_items: {filtered_export_items}]")
 
         return filtered_export_items
 

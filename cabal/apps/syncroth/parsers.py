@@ -69,17 +69,35 @@ def normalize_ipn(raw_ipn):
     return ipn_str.strip().upper()
 
 
-def extract_all_components(component_item):
+def extract_all_components(component_item, visited=None):
+    if visited is None:
+        visited = set()
+
     comp_part = (
         component_item.part
         if hasattr(component_item, "part") and component_item.part is not None
         else component_item
     )
-    if getattr(comp_part, "_pack_components", None):
+
+    # Guard against circular reference loops
+    if comp_part.pk in visited:
+        return []
+    visited.add(comp_part.pk)
+
+    # Check if this component has sub-components (like a nested pack)
+    sub_pack_components = getattr(comp_part, "_pack_components", None)
+
+    # CRITICAL: Prevent a pack from treating itself as a sub-component
+    if sub_pack_components:
         sub_comps = []
-        for sub in comp_part._pack_components:
-            sub_comps.extend(extract_all_components(sub))
+        for sub in sub_pack_components:
+            sub_part = (
+                sub.part if hasattr(sub, "part") and sub.part is not None else sub
+            )
+            if sub_part.pk != comp_part.pk:  # Don't recurse on self!
+                sub_comps.extend(extract_all_components(sub, visited))
         return sub_comps
+
     return [comp_part]
 
 
@@ -195,7 +213,6 @@ def build_whatnot_data_file(
     for item in items:
         part = item.part if hasattr(item, "part") and item.part is not None else item
 
-        # Explicit boolean check instead of hasattr
         is_pack_item = bool(getattr(part, "_is_pack_inheritance", False)) and bool(
             getattr(part, "_pack_components", [])
         )
@@ -243,14 +260,11 @@ def build_whatnot_data_file(
         ipn_key = normalize_ipn(raw_ipn_identifier)
         raw_base_qty = get_actual_quantity(item)
 
-        # Explicit truthiness check
         is_pack = bool(getattr(part, "_is_pack_inheritance", False)) and bool(
             getattr(part, "_pack_components", [])
         )
 
-        # Default quantity logic
         if is_pack:
-            # Ensure virtual/pack parts default to at least 1 if not tracked in stock
             qty = raw_base_qty if raw_base_qty > 0 else getattr(part, "_pack_qty", 1)
         else:
             qty = raw_base_qty
@@ -259,11 +273,6 @@ def build_whatnot_data_file(
                 qty = raw_base_qty - deduction
                 running_deductions[ipn_key] = max(0, deduction - raw_base_qty)
 
-        # logger.info(
-        #     f"ipn_key: {ipn_key} | raw_qty: {raw_base_qty} | is_pack: {is_pack} | calculated_qty: {qty}"
-        # )
-
-        # Skip items that have been fully deducted by pack components
         if qty <= 0:
             continue
 
@@ -335,27 +344,34 @@ def build_whatnot_data_file(
                 if comp_imgs:
                     imgs.append(comp_imgs[0])
 
-                comp_ipn_str = getattr(component, "IPN", "") or ""
-                last_char = comp_ipn_str[-1].upper() if comp_ipn_str else ""
-                cover_letter = last_char if last_char.isalpha() else "A"
                 comp_name = getattr(component, "name", "") or ""
 
-                cover_match = re.search(r"(Cover\s+[A-Z].*)", comp_name, re.IGNORECASE)
-                if cover_match:
-                    variant_detail = cover_match.group(1).strip()
-                elif " - " in comp_name:
-                    variant_detail = (
-                        f"Cover {cover_letter} " + comp_name.split(" - ", 1)[1].strip()
-                    )
+                if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
+                    desc_parts.append(f"1x {comp_name}".strip())
                 else:
-                    variant_detail = f"Cover {cover_letter}"
+                    comp_ipn_str = getattr(component, "IPN", "") or ""
+                    last_char = comp_ipn_str[-1].upper() if comp_ipn_str else ""
+                    cover_letter = last_char if last_char.isalpha() else "A"
 
-                desc_parts.append(f"{pack_qty}x {variant_detail}".strip())
+                    cover_match = re.search(
+                        r"(Cover\s+[A-Z].*)", comp_name, re.IGNORECASE
+                    )
+                    if cover_match:
+                        variant_detail = cover_match.group(1).strip()
+                    elif " - " in comp_name:
+                        variant_detail = (
+                            f"Cover {cover_letter} "
+                            + comp_name.split(" - ", 1)[1].strip()
+                        )
+                    else:
+                        variant_detail = f"Cover {cover_letter}"
+
+                    desc_parts.append(f"{pack_qty}x {variant_detail}".strip())
 
             if price == 0.0:
-                pack_price = get_listing_price(part, override_param_names=price_names)
-                if pack_price is not None:
-                    price = float(pack_price)
+                parent_price = get_listing_price(part, override_param_names=price_names)
+                if parent_price:
+                    price = float(parent_price)
 
             if price == 0.0 and hasattr(part, "parameters"):
                 for param in part.parameters.all():
@@ -366,12 +382,38 @@ def build_whatnot_data_file(
                         except (ValueError, TypeError):
                             pass
 
+            if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
+                price = round(price * 0.9, 2)
+
             upper_ipn = part_ipn_str.upper()
             is_explicit_5pack = (
                 "5PACK" in upper_ipn or getattr(part, "_pack_type", "") == "5PACK"
             )
 
-            if book_count == 5 and is_explicit_5pack:
+            if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
+                num_issues = len(pack_components)
+                part_name = getattr(part, "name", "Subscriber Pull List")
+
+                # Extract Month and Day from custom_suffix (e.g., "October 21" from "[In Stock: October 21, 2026]")
+                date_str = ""
+                if custom_suffix:
+                    date_match = re.search(r"([A-Za-z]+\s+\d+)", custom_suffix)
+                    if date_match:
+                        date_str = date_match.group(1)
+
+                # Insert date before "Pull List" if found
+                if date_str and "Pull List" in part_name:
+                    base_title = part_name.replace("Pull List", f"{date_str} Pull List")
+                else:
+                    base_title = part_name
+
+                raw_title = (
+                    f"{base_title} - {num_issues} Issue"
+                    if num_issues == 1
+                    else f"{base_title} - {num_issues} Issues"
+                )
+                title = normalize_title_trailing_the(raw_title)
+            elif book_count == 5 and is_explicit_5pack:
                 cover_display = getattr(part, "_pack_display_name", "5 Issues")
                 title = f"WhatNot Host Booster Pack - 5 Issues - {cover_display}"
 
@@ -465,13 +507,17 @@ def build_whatnot_data_file(
             except (ValueError, TypeError):
                 item_cost = str(raw_cost)
 
+        current_listing_type = whatnot_listing_type
+        if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
+            current_listing_type = "Buy Now"
+
         writer.writerow([
             get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
             get_parameter_value(part, "Comic Book Age", "Modern Comics"),
             clean_text(title),
             clean_text(desc),
             str(qty),
-            whatnot_listing_type,
+            current_listing_type,
             formatted_price,
             shipping_profile,
             get_parameter_value(part, "Whatnot_Offerable", "Yes"),
