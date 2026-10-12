@@ -5,6 +5,7 @@ from .cerebro import Cerebro
 from .dewey import Dewey
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
+from .oracle import Oracle
 from .quantify import Quantify
 from .spectacle import Spectacle
 from .syncroth import Syncroth, WeeklyReportPDFView
@@ -21,6 +22,7 @@ __all__ = [
     "LookupPacksApiView",
     "LookupSinceApiView",
     "Nexus",
+    "Oracle",
     "Quantify",
     "Spectacle",
     "Syncroth",

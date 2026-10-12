@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | Cabal Suite{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4 mb-5">
+    <div class="d-flex align-items-center mb-3">
+        <h2 class="mb-0">🔮 {{ title }}</h2>
+    </div>
+
+    <!-- Error Messages -->
+    {% if errors %}
+        {% for error in errors %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <strong>Error:</strong> {{ error }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Success / Status Message -->
+    {% if import_message %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ import_message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Input Form -->
+        <div class="col-md-5 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark text-white font-weight-bold">
+                    Subscriber Pull List Titles
+                </div>
+                <div class="card-body d-flex flex-column">
+                    <form method="post" action="" class="d-flex flex-column flex-grow-1">
+                        {% csrf_token %}
+                        <div class="mb-3 flex-grow-1">
+                            <label for="comic_list" class="form-label text-muted small">
+                                Paste subscriber titles below (one per line):
+                            </label>
+                            <textarea
+                                name="comic_list"
+                                id="comic_list"
+                                class="form-control font-monospace h-100"
+                                rows="12"
+                                style="min-height: 280px;"
+                                placeholder="Fire and Ice: Darkwolf #4&#10;Spawn '77 #2&#10;Spawn '77 #2 Cover B Shawn Crystal Variant"
+                            >{{ input_text }}</textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 mt-2">
+                            🔍 Resolve InvenTree IPNs
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="col-md-7 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span>Matched InvenTree Parts</span>
+                    <span class="badge bg-secondary">{{ match_count }} matches</span>
+                </div>
+                <div class="card-body p-0 d-flex flex-column justify-content-between">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-striped mb-0" id="resultsTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>IPN</th>
+                                    <th>InvenTree Name</th>
+                                    <th>Part ID</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if results %}
+                                    {% for item in results %}
+                                        <tr>
+                                            <td>
+                                                {% if item.ipn and item.ipn != "NO_IPN_ASSIGNED" %}
+                                                    <span class="badge bg-success font-monospace fs-6 ipn-value">{{ item.ipn }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-warning text-dark font-monospace ipn-value">NO_IPN_ASSIGNED</span>
+                                                {% endif %}
+                                            </td>
+                                            <td><strong>{{ item.name }}</strong></td>
+                                            <td>
+                                                <a href="/part/{{ item.id }}/" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                                    #{{ item.id }} 🔗
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted py-5">
+                                            {% if success %}
+                                                No InvenTree parts matched your pull list titles.
+                                            {% else %}
+                                                Enter subscriber pull list titles on the left and submit to view resolved IPNs.
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Day Actions Toolbar -->
+    {% if results %}
+    <div class="row mt-2">
+        <div class="col-12">
+            <div class="card shadow-sm border-primary">
+                <div class="card-body bg-light d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <h5 class="card-title mb-0 text-primary">⚡ Game Day Prep Toolbar</h5>
+                        <small class="text-muted">Batch actions for subscriber pull lists and picking</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <!-- Hardcoded Subscriber Selector -->
+                        <div class="input-group">
+                            <label class="input-group-text bg-dark text-white fw-bold" for="subscriberSelect">Subscriber</label>
+                            <select class="form-select border-primary" id="subscriberSelect" style="min-width: 150px;">
+                                <option value="" selected>-- None --</option>
+                                <option value="JNor">JNor</option>
+                                <option value="Palacito">Palacito</option>
+                                <option value="Jerm">Jerm</option>
+                            </select>
+                        </div>
+
+                        <button id="copyIpnsBtn" type="button" class="btn btn-outline-primary font-weight-bold text-nowrap" onclick="copyIpnsToClipboard()">
+                            📋 Copy IPNs to Clipboard
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function copyIpnsToClipboard() {
+    const ipnElements = document.querySelectorAll('.ipn-value');
+    const subscriberSelect = document.getElementById('subscriberSelect');
+    const selectedSub = subscriberSelect ? subscriberSelect.value.trim() : '';
+
+    const ipnList = [];
+
+    ipnElements.forEach(el => {
+        const val = el.textContent.trim();
+        if (val && val !== 'NO_IPN_ASSIGNED') {
+            // Prefix with subscriber name if selected
+            if (selectedSub) {
+                ipnList.push(`${selectedSub}:${val}`);
+            } else {
+                ipnList.push(val);
+            }
+        }
+    });
+
+    if (ipnList.length === 0) {
+        alert('No valid IPNs found to copy.');
+        return;
+    }
+
+    const textToCopy = ipnList.join('\n');
+
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        const btn = document.getElementById('copyIpnsBtn');
+        const originalText = btn.innerHTML;
+
+        btn.innerHTML = '✅ Copied!';
+        btn.classList.remove('btn-outline-primary');
+        btn.classList.add('btn-success');
+
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-outline-primary');
+        }, 2000);
+    }).catch(err => {
+        console.error('Failed to copy IPNs:', err);
+        alert('Could not copy IPNs to clipboard. Check browser permissions.');
+    });
+}
+</script>
+{% endblock %}
