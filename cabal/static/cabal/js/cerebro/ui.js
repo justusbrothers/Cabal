@@ -621,7 +621,7 @@ document.addEventListener('click', function (e) {
 });
 
 // ==========================================
-// DOWNLOAD EXPORT ACTIONS
+// DOWNLOAD EXPORT ACTIONS (UPDATED WITH PRICING)
 // ==========================================
 // EXCEL GENERATION
 document.getElementById('btnExcel').addEventListener('click', () => {
@@ -702,7 +702,7 @@ document.getElementById('btnExcel').addEventListener('click', () => {
   XLSX.writeFile(wb, "Filtered_Comic_Geeks_Orders.xlsx");
 });
 
-// PDF GENERATION
+// PDF GENERATION (UPDATED WITH PRICING & 10% DISCOUNT)
 document.getElementById('btnPdf').addEventListener('click', async () => {
   const { jsPDF } = window.jspdf;
   const zip = new JSZip();
@@ -714,7 +714,7 @@ document.getElementById('btnPdf').addEventListener('click', async () => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(22);
     doc.text("CUSTOMER COMIC ORDER", 14, 25);
-    
+
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(100);
@@ -733,37 +733,63 @@ document.getElementById('btnPdf').addEventListener('click', async () => {
 
     doc.setFillColor(240, 240, 240);
     doc.rect(14, 77, 182, 8, "F");
-    
+
     doc.setFont("helvetica", "bold");
     doc.text("Qty", 16, 82);
-    doc.text("Comic Title", 30, 82);
-    doc.text("Publisher", 115, 82);
-    doc.text("Order Code", 150, 82);
-    doc.text("FOC Date", 175, 82);
+    doc.text("Comic Title", 28, 82);
+    doc.text("Publisher", 100, 82);
+    doc.text("Code", 135, 82);
+    doc.text("FOC", 157, 82);
+    doc.text("Price", 180, 82);
 
     let y = 92;
     doc.setFont("helvetica", "normal");
-    
+
+    let totalQty = 0;
+    let rawTotalPrice = 0;
+
     custObj.items.forEach(item => {
-      if (y > 270) {
+      if (y > 265) {
         doc.addPage();
         y = 20;
       }
-      
+
+      totalQty += Number(item.qty) || 0;
+      rawTotalPrice += Number(item.price) || 0;
+
       doc.setFont("helvetica", "bold");
       doc.text(`${item.qty}x`, 16, y);
-      
+
       doc.setFont("helvetica", "normal");
-      const shortComic = item.comic.length > 38 ? item.comic.substring(0, 35) + "..." : item.comic;
-      doc.text(shortComic, 30, y);
-      doc.text(item.publisher, 115, y);
-      doc.text(item.lunar || "N/A", 150, y);
-      doc.text(item.focDate, 175, y);
-      
+      const shortComic = item.comic.length > 33 ? item.comic.substring(0, 30) + "..." : item.comic;
+      doc.text(shortComic, 28, y);
+      doc.text(item.publisher, 100, y);
+      doc.text(item.lunar || "N/A", 135, y);
+      doc.text(item.focDate, 157, y);
+      doc.text(`$${item.price}`, 180, y);
+
       doc.setDrawColor(230);
       doc.line(14, y + 3, 196, y + 3);
       y += 10;
     });
+
+    // Calculate discounted total
+    const discountedTotalPrice = rawTotalPrice * 0.9;
+
+    // Check if we need a new page for the total footer
+    if (y > 265) {
+      doc.addPage();
+      y = 20;
+    }
+
+    // Draw total summary banner
+    doc.setFillColor(245, 245, 245);
+    doc.rect(14, y - 4, 182, 12, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.text(`${totalQty}`, 16, y + 3);
+    doc.text("Total (10% Discount Applied):", 28, y + 3);
+    doc.text(`$${discountedTotalPrice.toFixed(2)}`, 180, y + 3);
 
     const pdfBlob = doc.output('blob');
     const filename = `${customer.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_order.pdf`;
