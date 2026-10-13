@@ -167,15 +167,31 @@
                         View as Web Page (HTML)
                     </button>
                     <button type="submit" name="action" value="save_session" class="btn btn-secondary px-4">Save Parameters</button>
-                    <button type="button" class="btn btn-info px-4" onclick="sendToSyncroth()">
-                        <i class="bi bi-arrow-repeat"></i> Send to Syncroth
-                    </button>
 
                     <button type="submit" name="action" value="clear_all" class="btn btn-outline-danger ms-md-auto px-4" id="vanguard-clear-all">
                         Clear All
                     </button>
                 </div>
             </form>
+
+            <!-- Syncroth Integration Section -->
+            <div class="card border-info mt-4 bg-body-tertiary shadow-sm">
+                <div class="card-header bg-info text-dark py-2 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-arrow-repeat"></i> Syncroth Integration</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="whatnot_custom_suffix" class="form-label fw-bold small">Whatnot Custom Suffix</label>
+                        <input type="text" id="whatnot_custom_suffix" name="whatnot_custom_suffix" class="form-control form-control-sm border-secondary" placeholder="Optional suffix string for listings...">
+                        <div class="form-text text-muted">Appends custom identifiers or tags directly onto exported Whatnot items.</div>
+                    </div>
+
+                    <button type="button" class="btn btn-info px-4 w-100" onclick="sendToSyncroth()">
+                        <i class="bi bi-arrow-repeat"></i> Send to Syncroth
+                    </button>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>
@@ -191,6 +207,7 @@ function sendToSyncroth() {
     const ipnTextareaValue = document.getElementById('ipn_list')?.value || '';
     const packsValue = document.getElementById('packs')?.value || '';
     const subBoxPullsValue = document.getElementById('sub_box_pulls')?.value || '';
+    const whatnotCustomSuffixValue = document.getElementById('whatnot_custom_suffix')?.value || '';
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
     const form = document.createElement('form');
           form.method = 'POST';
@@ -203,7 +220,8 @@ function sendToSyncroth() {
         'sub_box_pulls': subBoxPullsValue,
         'packs': packsValue,
         'parser': 'whatnot',
-        'whatnot_listing_type': 'Auction'
+        'whatnot_listing_type': 'Auction',
+        'whatnot_custom_suffix': whatnotCustomSuffixValue
     };
 
     for (const [key, value] of Object.entries(payload)) {
@@ -215,9 +233,7 @@ function sendToSyncroth() {
         form.appendChild(input);
     }
 
-    // 6. Append form to body and submit
     document.body.appendChild(form);
-
     form.submit();
 }
 </script>
