@@ -19,6 +19,7 @@ from .apps import (
     Vanguard,
     WeeklyReportPDFView,
     clear_customers,
+    generate_excel,  # Cerebro
     get_customers,
     upload_customers,
 )
@@ -35,6 +36,7 @@ urlpatterns = [
     path("attach-image/", AttachPartImage.as_view(), name="attach-image"),
     path("avisia/", Avisia.as_view(), name="avisia"),
     path("cerebro/", Cerebro, name="cerebro"),
+    path("cerebro/generate-excel/", generate_excel, name="generate_excel"),
     path("dewey/", Dewey.as_view(), name="dewey"),
     path("forge/", Forge, name="forge"),
     path("nexus/", Nexus.as_view(), name="nexus"),
