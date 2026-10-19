@@ -394,6 +394,9 @@ def build_whatnot_data_file(
                 num_issues = len(pack_components)
                 part_name = getattr(part, "name", "Subscriber Pull List")
 
+                # Strip out trailing ISO date string like "(2026-10-16)" from part_name if present
+                part_name = re.sub(r"\s*\(\d{4}-\d{2}-\d{2}\)", "", part_name).strip()
+
                 # Extract Month and Day from custom_suffix (e.g., "October 21" from "[In Stock: October 21, 2026]")
                 date_str = ""
                 if custom_suffix:
@@ -507,9 +510,15 @@ def build_whatnot_data_file(
             except (ValueError, TypeError):
                 item_cost = str(raw_cost)
 
+        # Offerable "Yes" by default
+        offerable = "Yes"
+
+        # Sniff for listing type
         current_listing_type = whatnot_listing_type
         if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
+            # Reset values when we detect a sub bundle
             current_listing_type = "Buy Now"
+            offerable = "No"
 
         writer.writerow([
             get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
@@ -520,7 +529,7 @@ def build_whatnot_data_file(
             current_listing_type,
             formatted_price,
             shipping_profile,
-            get_parameter_value(part, "Whatnot_Offerable", "Yes"),
+            offerable,
             "Not Hazmat",
             condition,
             item_cost,

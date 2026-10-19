@@ -141,14 +141,15 @@ class Syncroth(View):
                 # Use a fresh, neutral base reference (or duplicate/clone attributes)
                 # so we don't accidentally include the parent title inside its own components.
                 base_part = comp_parts[0]
+                current_date = datetime.now().strftime("%Y-%m-%d")
 
                 # Create a dedicated virtual wrapper object or clone attributes
                 virtual_pack = type("VirtualPack", (object,), {})()
-                virtual_pack.pk = f"sub_{sub_name.lower()}"
-                virtual_pack.IPN = f"SUB_BUNDLE_{sub_name.upper()}"
-                virtual_pack.name = f"{sub_name}'s Pull List"
+                virtual_pack.pk = f"sub_{sub_name.lower()}_{current_date}"
+                virtual_pack.IPN = f"SUB_BUNDLE_{sub_name.upper()}_{current_date}"
+                virtual_pack.name = f"{sub_name}'s Pull List ({current_date})"
                 virtual_pack.description = (
-                    f"Custom weekly pull list bundle for {sub_name}."
+                    f"Custom weekly pull list bundle for {sub_name} on {current_date}."
                 )
                 virtual_pack.category = getattr(base_part, "category", None)
                 virtual_pack.default_location = getattr(
@@ -163,10 +164,10 @@ class Syncroth(View):
                 virtual_pack._pack_qty = 1
                 virtual_pack._issues_per_pack = len(comp_parts)
                 virtual_pack._pack_type = "Subscriber Pull Bundle"
-                virtual_pack._pack_display_name = (
-                    f"{sub_name}'s Pull List - {len(comp_parts)} Issues"
+                virtual_pack._pack_display_name = f"{sub_name}'s Pull List - {len(comp_parts)} Issues ({current_date})"
+                virtual_pack._original_clean_ipn = (
+                    f"SUB_BUNDLE_{sub_name.upper()}_{current_date}"
                 )
-                virtual_pack._original_clean_ipn = f"SUB_BUNDLE_{sub_name.upper()}"
 
                 export_items.append(virtual_pack)
 
