@@ -1,5 +1,7 @@
 // /plugins/Cabal/cabal/static/cabal/js/cerebro/parsers.js
 
+const Cabal = window.Cabal || window.parent?.Cabal || window.top?.Cabal;
+
 // ==========================================
 // DOM ELEMENT RETRIEVAL
 // ==========================================
@@ -625,81 +627,35 @@ document.addEventListener('click', function (e) {
 // ==========================================
 // EXCEL GENERATION
 document.getElementById('btnExcel').addEventListener('click', () => {
-  const wb = XLSX.utils.book_new();
-
-  const lunarSheetData = [
-    ["LUNAR DISTRIBUTION - FILTERED MASTER ORDERS"],
-    [],
-    ["Total Qty", "Comic Title", "Publisher", "Lunar Code", "FOC Date", "Customer Name(s)", "Price"]
-  ];
-  Object.values(lunarOrders).forEach(i => {
-    lunarSheetData.push([i.qty, i.comic, i.publisher, i.lunar, i.focDate, Object.keys(i.customers).join(', '), `$${i.price}`]);
-  });
-  const wsLunar = XLSX.utils.aoa_to_sheet(lunarSheetData);
-  XLSX.utils.book_append_sheet(wb, wsLunar, "🌕 Lunar Orders");
-
-  const penguinSheetData = [
-    ["PENGUIN RANDOM HOUSE - FILTERED MASTER ORDERS"],
-    [],
-    ["Total Qty", "Comic Title", "Publisher", "UPC / ISBN", "FOC Date", "Customer Name(s)", "Price"]
-  ];
-  Object.values(penguinOrders).forEach(i => {
-    penguinSheetData.push([i.qty, i.comic, i.publisher, i.upc, i.focDate, Object.keys(i.customers).join(', '), `$${i.price}`]);
-  });
-  const wsPenguin = XLSX.utils.aoa_to_sheet(penguinSheetData);
-  XLSX.utils.book_append_sheet(wb, wsPenguin, "🐧 Penguin Orders");
-
-  Object.keys(parsedCustomers).forEach(customer => {
-    const custObj = parsedCustomers[customer];
-    const sheetData = [
-      ["CUSTOMER ORDER SHEET"],
-      ["Customer:", customer],
-      ["Customer Code:", custObj.info.code],
-      ["Email:", custObj.info.email],
-      ["Phone:", custObj.info.phone],
-      [],
-      ["Qty", "Comic Title", "Publisher", "Lunar Code", "FOC Date", "Price"]
-    ];
-
-    let totalQty = 0;
-    let rawTotalPrice = 0;
-
-    custObj.items.forEach(i => {
-      totalQty += Number(i.qty) || 0;
-      rawTotalPrice += Number(i.price) || 0;
-      sheetData.push([i.qty, i.comic, i.publisher, i.lunar, i.focDate, `$${i.price}`]);
-    });
-
-    // Calculate total discounted price (90% of the sum)
-    const discountedTotalPrice = rawTotalPrice * 0.9;
-
-    // Create the total row
-    const totalRow = new Array(6).fill("");
-    totalRow[0] = totalQty;
-    totalRow[1] = "Total (10% Discount Applied)";
-    totalRow[5] = `$${discountedTotalPrice.toFixed(2)}`;
-
-    sheetData.push(totalRow);
-
-    const ws = XLSX.utils.aoa_to_sheet(sheetData);
-
-    // --- Auto-fit Column Widths ---
-    const colWidths = sheetData.reduce((acc, row) => {
-      row.forEach((cell, colIndex) => {
-        const cellLength = cell !== undefined && cell !== null ? String(cell).length : 0;
-        acc[colIndex] = Math.max(acc[colIndex] || 10, cellLength + 3); // +3 adds breathing room/padding
-      });
-      return acc;
-    }, []);
-
-    ws['!cols'] = colWidths.map(w => ({ wch: w }));
-    // -----------------------------
-
-    const sheetName = customer.substring(0, 31).replace(/[\\\?\*\/\[\]]/g, "");
-    XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  });
-
-  XLSX.writeFile(wb, "Filtered_Comic_Geeks_Orders.xlsx");
+  fetch('/plugin/cabal/cerebro/generate-excel/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': Cabal.getCSRFToken()
+    },
+    body: JSON.stringify({
+      lunarOrders: lunarOrders,
+      penguinOrders: penguinOrders,
+      parsedCustomers: parsedCustomers
+    })
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error(`Server responded with status: ${response.status}`);
+    }
+    return response.blob();
+  })
+  .then(blob => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = "Filtered_Comic_Geeks_Orders.xlsx";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  })
+  .catch(err => console.error("Excel generation error:", err));
 });
 
 // PDF GENERATION (UPDATED WITH PRICING & 10% DISCOUNT)
