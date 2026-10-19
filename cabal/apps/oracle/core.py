@@ -7,7 +7,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from .services import lookup_ipns_by_comic_names
+from cabal.utils import lookup_ipns_by_comic_names
 
 logger = logging.getLogger("inventree")
 
