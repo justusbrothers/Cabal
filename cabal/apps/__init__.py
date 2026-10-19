@@ -1,7 +1,7 @@
 # /opt/inventree/plugins/Cabal/cabal/apps/__init__.py
 
 from .avisia import Avisia, clear_customers, get_customers, upload_customers
-from .cerebro import Cerebro
+from .cerebro import Cerebro, generate_excel
 from .dewey import Dewey
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
@@ -29,4 +29,5 @@ __all__ = [
     "upload_customers",
     "Vanguard",
     "WeeklyReportPDFView",
+    "generate_excel",
 ]
