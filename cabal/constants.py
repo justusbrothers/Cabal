@@ -14,15 +14,18 @@ class PublisherEntry(TypedDict):
 
 
 CUSTOMER_CODE_MAP: dict[str, str] = {
-    # "John Doe": "JDoe",
-    # "Abbott, Darrell": "Dimebag",
-    "OG-01": "Arik",
-    "OG-03": "J3rm",
-    "OG-06": "JNor",
-    "OG-07": "Palacito",
-    "OG-08": "Leeroy",
-    "SUB-01": "MetalWiz",
-    "SUB-02": "sunbeamless",
+    # "OG-01": "Arik",
+    # "OG-03": "J3rm", 
+    # etc.
+    
+    # Updated to remove hyphens:
+    "OG01": "Arik",
+    "OG03": "J3rm",
+    "OG06": "JNor",
+    "OG07": "Palacito",
+    "OG08": "Leeroy",
+    "SUB01": "MetalWiz",
+    "SUB02": "sunbeamless",
 }
 
 
