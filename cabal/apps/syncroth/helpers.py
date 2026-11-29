@@ -105,27 +105,36 @@ def format_date_str(date_str):
 def get_actual_quantity(item):
     # 1. Prioritize explicit in-memory deduction overrides
     if hasattr(item, "_override_qty"):
+        logger.info(f"[Syncroth:get_actual_quantity] Using _override_qty: {item._override_qty}")
         return item._override_qty
 
     part_obj = getattr(item, "part", item)
     if hasattr(part_obj, "_override_qty"):
+        logger.info(f"[Syncroth:get_actual_quantity] Using part._override_qty: {part_obj._override_qty}")
         return part_obj._override_qty
 
     # 2. Check existing pack inheritance logic
     if hasattr(item, "_is_pack_inheritance"):
-        return getattr(item, "_pack_qty", 1)
+        qty = getattr(item, "_pack_qty", 1)
+        logger.info(f"[Syncroth:get_actual_quantity] Using _pack_qty from pack inheritance: {qty}")
+        return qty
 
     # 3. Handle StockItem instances
     if isinstance(item, StockItem):
-        return int(item.quantity)
+        qty = int(item.quantity)
+        logger.info(f"[Syncroth:get_actual_quantity] Using StockItem quantity: {qty}")
+        return qty
 
     # 4. Handle Part instances (DB aggregate fallback)
     if isinstance(item, Part):
         stock_total = StockItem.objects.filter(part=item).aggregate(
             total=Sum("quantity")
         )["total"]
-        return int(stock_total) if stock_total else 0
+        qty = int(stock_total) if stock_total else 0
+        logger.info(f"[Syncroth:get_actual_quantity] Using DB aggregate quantity: {qty}")
+        return qty
 
+    logger.info(f"[Syncroth:get_actual_quantity] Default return value: 1")
     return 1
 
 
