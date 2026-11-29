@@ -225,9 +225,17 @@ class Syncroth(View):
                             subscriber_pulls[sub_name] = []
                         # Add the IPN once per deduction quantity - but only add unique items
                         # This prevents duplicate entries that cause incorrect deductions
-                        if clean_ipn not in subscriber_pulls[sub_name]:
-                            for _ in range(qty_deduct):
-                                subscriber_pulls[sub_name].append(clean_ipn)
+                        # We need to track which IPNs have been added for this subscriber
+                        ipn_added_for_subscriber = False
+                        for existing_ipn in subscriber_pulls[sub_name]:
+                            if existing_ipn == clean_ipn:
+                                ipn_added_for_subscriber = True
+                                break
+                        
+                        if not ipn_added_for_subscriber:
+                            # Add the IPN once per deduction quantity, but only add it once to the list
+                            # The actual deduction will be handled by pull_consumption
+                            subscriber_pulls[sub_name].append(clean_ipn)
                 logger.info(f"[Syncroth:process_ipn_list] After parsing pull line, subscriber_pulls: {subscriber_pulls}")
             else:
                 ipn_lines.append(line)
