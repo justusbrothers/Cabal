@@ -4,7 +4,6 @@ import csv
 import io
 import logging
 import re
-from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from cabal.utils import (
@@ -13,92 +12,17 @@ from cabal.utils import (
 )
 
 from .helpers import (
+    clean_description_text,
+    extract_all_components,
+    format_date_str,
     get_actual_quantity,
     get_listing_price,
     get_parameter_value,
     get_part_images,
+    normalize_ipn,
 )
 
 logger = logging.getLogger("Syncroth")
-
-
-# Helpers
-def format_date_str(date_str):
-    try:
-        dt = datetime.strptime(date_str, "%Y-%m-%d")
-        formatted = dt.strftime("%B %d, %Y")
-        return re.sub(r"\b0(\d,)", r"\1", formatted)
-    except (ValueError, TypeError):
-        return date_str
-
-
-def clean_description_text(text):
-    if not text:
-        return ""
-
-    def date_tag_replacer(match):
-        iso_date = match.group(1)
-        formatted_date = format_date_str(iso_date)
-        return f"[In Stock: {formatted_date}]"
-
-    text = re.sub(
-        r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
-        date_tag_replacer,
-        text,
-        flags=re.IGNORECASE,
-    )
-
-    def replacer(match):
-        segment = match.group(0)
-        if segment.isupper():
-            return segment.lower().capitalize()
-        return segment
-
-    cleaned = re.sub(r"\b[A-Z]{2,}(?:\s+[A-Z0-9_]+)*\b", replacer, text)
-    cleaned = re.sub(r"…\s+([a-z])", lambda m: f"… {m.group(1).upper()}", cleaned)
-
-    return cleaned.strip()
-
-
-def normalize_ipn(raw_ipn):
-    if not raw_ipn:
-        return ""
-    ipn_str = str(raw_ipn)
-    if ":" in ipn_str:
-        ipn_str = ipn_str.split(":", 1)[1]
-    return ipn_str.strip().upper()
-
-
-def extract_all_components(component_item, visited=None):
-    if visited is None:
-        visited = set()
-
-    comp_part = (
-        component_item.part
-        if hasattr(component_item, "part") and component_item.part is not None
-        else component_item
-    )
-
-    # Guard against circular reference loops
-    if comp_part.pk in visited:
-        return []
-    visited.add(comp_part.pk)
-
-    # Check if this component has sub-components (like a nested pack)
-    sub_pack_components = getattr(comp_part, "_pack_components", None)
-
-    # CRITICAL: Prevent a pack from treating itself as a sub-component
-    if sub_pack_components:
-        sub_comps = []
-        for sub in sub_pack_components:
-            sub_part = (
-                sub.part if hasattr(sub, "part") and sub.part is not None else sub
-            )
-            if sub_part.pk != comp_part.pk:  # Don't recurse on self!
-                sub_comps.extend(extract_all_components(sub, visited))
-        return sub_comps
-
-    return [comp_part]
 
 
 # Data Files
@@ -109,12 +33,14 @@ def build_descriptiononly_data_file(items, request=None):
 
     for item in items:
         part = item.part if hasattr(item, "part") else item
+
         writer.writerow([
             part.pk,
             part.IPN,
             part.name,
             part.description,
         ])
+
     return output.getvalue()
 
 
@@ -164,12 +90,22 @@ def build_whatnot_data_file(
     request=None,
     whatnot_listing_type="Auction",
 ):
+    logger.info(f"[Syncroth:parsers:build_whatnot_data_file] items: {items}")
+
     custom_suffix = ""
 
     if request:
         custom_suffix = (
             request.POST.get("whatnot_custom_suffix", "").strip()
             or request.GET.get("whatnot_custom_suffix", "").strip()
+        )
+
+    if custom_suffix:
+        custom_suffix = re.sub(
+            r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
+            lambda m: f"[In Stock: {format_date_str(m.group(1))}]",
+            custom_suffix,
+            flags=re.IGNORECASE,
         )
 
     output = io.StringIO()
@@ -198,14 +134,6 @@ def build_whatnot_data_file(
         "Image URL 7",
         "Image URL 8",
     ])
-
-    if custom_suffix:
-        custom_suffix = re.sub(
-            r"\[In Stock:\s*(\d{4}-\d{2}-\d{2})\]",
-            lambda m: f"[In Stock: {format_date_str(m.group(1))}]",
-            custom_suffix,
-            flags=re.IGNORECASE,
-        )
 
     pack_deductions = {}
 
@@ -268,6 +196,7 @@ def build_whatnot_data_file(
             qty = raw_base_qty if raw_base_qty > 0 else getattr(part, "_pack_qty", 1)
         else:
             qty = raw_base_qty
+
             if ipn_key in running_deductions:
                 deduction = running_deductions[ipn_key]
                 qty = raw_base_qty - deduction
@@ -281,9 +210,11 @@ def build_whatnot_data_file(
 
         inferred_book_count = 1
         part_ipn_str = getattr(part, "IPN", "") or ""
+
         if not is_pack and part_ipn_str:
             upper_ipn = part_ipn_str.upper()
             pack_match = re.search(r"PACK", upper_ipn)
+
             if pack_match:
                 prefix_match = re.search(r"(\d+)PACK", upper_ipn)
                 if prefix_match:
@@ -340,7 +271,7 @@ def build_whatnot_data_file(
                     else:
                         price += float(comp_price)
 
-                comp_imgs = get_part_images(component, max_images=8)
+                comp_imgs = get_part_images(component, "component", max_images=8)
                 if comp_imgs:
                     imgs.append(comp_imgs[0])
 
@@ -445,9 +376,9 @@ def build_whatnot_data_file(
         else:
             part_name = getattr(part, "name", "") or ""
             title = normalize_title_trailing_the(part_name)
+            desc = getattr(part, "description", "")
 
             raw_price = get_listing_price(part, override_param_names=price_names)
-
             if raw_price is None and hasattr(part, "parameters"):
                 for param in part.parameters.all():
                     if param.template.name.lower() in [p.lower() for p in price_names]:
@@ -458,9 +389,14 @@ def build_whatnot_data_file(
                             pass
 
             price = float(raw_price) if raw_price is not None else 0.0
-            desc = getattr(part, "description", "")
-            imgs = get_part_images(part, max_images=8)
             true_book_count = inferred_book_count
+
+            # Gather images
+            logger.info(f"[Syncroth:parsers:build_whatnot_data_file] part: {part}")
+            imgs = get_part_images(part, "else", max_images=8)
+            while len(imgs) < 8:
+                imgs.append("")
+            imgs = imgs[:8]
 
         desc = clean_description_text(desc)
 
@@ -493,14 +429,10 @@ def build_whatnot_data_file(
                 except (ValueError, TypeError):
                     pass
 
-        while len(imgs) < 8:
-            imgs.append("")
-        imgs = imgs[:8]
-
         formatted_price = str(round(price)) if price > 0 else ""
         raw_cost = get_parameter_value(part, "Item Cost", "")
-
         item_cost = ""
+
         if raw_cost not in [None, ""]:
             try:
                 d_cost = Decimal(str(raw_cost).strip())
@@ -536,5 +468,121 @@ def build_whatnot_data_file(
             getattr(part, "_original_clean_ipn", None) or getattr(part, "IPN", ""),
             *imgs,
         ])
+
+    return output.getvalue()
+
+
+def build_woocommerce_data_file(items, request=None):
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "ID",
+        "Type",
+        "SKU",
+        "Name",
+        "Published",
+        "Is featured?",
+        "Visibility in catalog",
+        "Short description",
+        "Description",
+        # "Date sale price starts",
+        # "Date sale price ends",
+        # "Tax status",
+        # "Tax class",
+        "In stock?",
+        "Stock",
+        # "Backorders allowed?",
+        "Sold individually?",
+        # "Weight (lbs)",
+        # "Length (in)",
+        # "Width (in)",
+        # "Height (in)",
+        "Allow customer reviews?",
+        "Purchase note",
+        "Sale price",
+        "Regular price",
+        "Categories",
+        "Tags",
+        "Shipping class",
+        "Images",
+        # "Download limit",
+        # "Download expiry days",
+        # "Parent",
+        # "Grouped products",
+        # "Upsells",
+        # "Cross-sells",
+        # "External URL",
+        # "Button text",
+        # "Position",
+        # "Attribute 1 name",
+        # "Attribute 1 value(s)",
+        # "Attribute 1 visible",
+        # "Attribute 1 global",
+        # "Attribute 2 name",
+        # "Attribute 2 value(s)",
+        # "Attribute 2 visible",
+        # "Attribute 2 global",
+        # "Meta: _wpcom_is_markdown",
+        # "Download 1 name",
+        # "Download 1 URL",
+        # "Download 2 name",
+        # "Download 2 URL",
+    ])
+
+    for item in items:
+        part = item.part if hasattr(item, "part") and item.part is not None else item
+        part_name = getattr(part, "name", "") or ""
+        title = normalize_title_trailing_the(part_name)
+
+        imgs = get_part_images(part, "woo", max_images=8)
+        while len(imgs) < 8:
+            imgs.append("")
+        imgs = imgs[:8]
+
+    writer.writerow([
+        part.pk,
+        "Type",
+        part.IPN,
+        clean_text(title),
+        "Published",
+        "Is featured?",
+        "Visibility in catalog",
+        "Short description",
+        part.description,
+        # "Date sale price starts",
+        # "Date sale price ends",
+        # "Tax status",
+        # "Tax class",
+        "In stock?",
+        "Stock",
+        # "Backorders allowed?",
+        "Sold individually?",
+        # "Weight (lbs)",
+        # "Length (in)",
+        # "Width (in)",
+        # "Height (in)",
+        "Allow customer reviews?",
+        "Purchase note",
+        "Sale price",
+        "Regular price",
+        "Categories",
+        "Tags",
+        "Shipping class",
+        *imgs,
+        # get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
+        # get_parameter_value(part, "Comic Book Age", "Modern Comics"),
+        # clean_text(desc),
+        # str(qty),
+        # current_listing_type,
+        # formatted_price,
+        # shipping_profile,
+        # offerable,
+        # "Not Hazmat",
+        # condition,
+        # item_cost,
+        # getattr(part, "_original_clean_ipn", None) or getattr(part, "IPN", ""),
+        # *imgs,
+    ])
 
     return output.getvalue()

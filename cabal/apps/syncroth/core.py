@@ -21,6 +21,7 @@ from .parsers import (
     build_descriptiononly_data_file,
     build_inventree_data_file,
     build_whatnot_data_file,
+    build_woocommerce_data_file,
 )
 
 try:
@@ -401,6 +402,7 @@ class Syncroth(View):
                     request=req,
                     whatnot_listing_type=whatnot_listing_type,
                 ),
+                "woocommerce": build_woocommerce_data_file,
             }
 
             parser_func = DATA_PARSERS.get(parser_name, build_inventree_data_file)
