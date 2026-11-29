@@ -137,7 +137,7 @@ def build_whatnot_data_file(
 
     pack_deductions = {}
 
-    # 1. Pre-calculate pack deductions across all items
+    # Pre-calculate pack deductions across all items
     for item in items:
         part = item.part if hasattr(item, "part") and item.part is not None else item
 
@@ -176,7 +176,7 @@ def build_whatnot_data_file(
 
     running_deductions = pack_deductions.copy()
 
-    # 2. Process rows and output CSV
+    # Process rows and output CSV
     for item in items:
         part = item.part if hasattr(item, "part") and item.part is not None else item
         raw_ipn_identifier = (

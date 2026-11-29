@@ -54,8 +54,136 @@ class Syncroth(View):
     def post(self, request):
         return self.process_request(request, request.POST)
 
+    def parse_input_parameters(self, source):
+        """Parse all input parameters from the request."""
+        return {
+            "output_format": source.get("format", "").strip(),
+            "parser_name": source.get("parser", "whatnot").strip(),
+            "whatnot_listing_type": source.get("whatnot_listing_type", "Auction"),
+            "ipn_list": source.get("ipn_list", "").strip(),
+            "sub_box_pulls": source.get("sub_box_pulls", "").strip(),
+            "packs": source.get("packs", "").strip(),
+            "whatnot_only": source.get("whatnot_only", "").strip().lower() in (
+                "1",
+                "true",
+                "yes",
+            ),
+            "selected_location_id": source.get("location", "").strip(),
+            "in_stock_date_param": source.get("in_stock_date", "").strip(),
+        }
+
+    def build_combined_ipn_list(self, params):
+        """Combine different IPN sources into a single list."""
+        extra_ipns = []
+
+        # Process Packs parameter
+        if params["packs"]:
+            extra_ipns.append(params["packs"])
+
+        # Process Sub-Box Pulls parameter
+        if params["sub_box_pulls"]:
+            pull_lines = []
+            for line in re.split(r"[\n\r]+", params["sub_box_pulls"]):
+                line_str = line.strip()
+                if line_str:
+                    if ":" not in line_str and not line_str.startswith("-"):
+                        pull_lines.append(f"SUB: {line_str}")
+                    else:
+                        pull_lines.append(line_str)
+            if pull_lines:
+                extra_ipns.append("\n".join(pull_lines))
+
+        # Pull IPNs from Location filter
+        if params["selected_location_id"]:
+            loc_ipns = self.process_location(params["selected_location_id"])
+            extra_ipns.extend([ipn for ipn in loc_ipns if ipn])
+
+        # Pull IPNs from In-Stock Date filter
+        if params["in_stock_date_param"]:
+            date_ipns = self.process_date_search(params["in_stock_date_param"])
+            extra_ipns.extend([ipn for ipn in date_ipns if ipn])
+
+        # Combine extra IPNs into the manual ipn_list
+        if extra_ipns:
+            combined_extra = "\n".join(extra_ipns)
+            return (
+                f"{params['ipn_list']}\n{combined_extra}".strip() 
+                if params["ipn_list"] 
+                else combined_extra
+            )
+
+        return params["ipn_list"]
+
+    def execute_lookup(self, ipn_list, whatnot_only):
+        """Execute the appropriate lookup based on input parameters."""
+        if ipn_list:
+            return self.process_ipn_list(ipn_list)
+        elif whatnot_only:
+            return self.process_whatnot_only()
+        return []
+
+    def generate_response(self, request, export_items, params):
+        """Generate the appropriate response (CSV, JSON, or template render)."""
+        # Handle CSV Parse / Download Response
+        csv_response = self.handle_csv_parse(
+            request,
+            export_items,
+            params["output_format"],
+            params["whatnot_listing_type"],
+            params["parser_name"],
+        )
+        if csv_response:
+            return csv_response
+
+        # Handle AJAX response
+        ajax_response = self.handle_ajax_response(request, export_items)
+        if ajax_response:
+            return ajax_response
+
+        # Render template
+        ipn_items = [
+            getattr(item.part if isinstance(item, StockItem) else item, "IPN", "")
+            for item in export_items
+        ]
+
+        context = {
+            "all_locations": StockLocation.objects.all(),
+            "locations": StockLocation.objects.annotate(
+                num_items=Count("stock_items")
+            ).filter(num_items__gt=0),
+            "incomplete_parts_list": "\n".join(ipn_items) if export_items else "",
+            "parts_count": len(export_items),
+            "csv_text": self.csv_text,
+            "mode": self.mode,
+            "parser_name": params["parser_name"],
+            "whatnot_listing_type": params["whatnot_listing_type"],
+            "selected_location": params["selected_location_id"],
+            "selected_in_stock_date": params["in_stock_date_param"],
+        }
+
+        request.export_items = export_items
+        return render(request, "syncroth/data-tool.html", context)
+
+    def process_request(self, request, source):
+        """Main entry point for processing requests."""
+        # Parse input parameters
+        params = self.parse_input_parameters(source)
+        
+        # Build combined IPN list
+        ipn_list = self.build_combined_ipn_list(params)
+        
+        # Save the unified list into session
+        if ipn_list:
+            request.session["active_ipn_list"] = ipn_list
+
+        # Execute lookup
+        export_items = self.execute_lookup(ipn_list, params["whatnot_only"])
+
+        # Generate response
+        return self.generate_response(request, export_items, params)
+
     def process_ipn_list(self, raw_input):
-        # logger.info("process_ipn_list -------- START")
+        """Process a list of IPNs and return export items."""
         self.mode = "manual"
 
         raw_lines = [
@@ -66,8 +194,6 @@ class Syncroth(View):
         pack_consumption = {}
         pull_consumption = {}
         subscriber_pulls = {}
-
-        # logger.info(f"process_ipn_list [raw_lines: {raw_lines}]")
 
         ipn_lines = []
 
@@ -100,7 +226,7 @@ class Syncroth(View):
             else:
                 ipn_lines.append(line)
 
-        # 1. Process Packs and Standard IPNs
+        # Process Packs and Standard IPNs
         for original_ipn in ipn_lines:
             qty_match = re.search(r"[xX\*](\d+)$", original_ipn)
             requested_packs = int(qty_match.group(1)) if qty_match else 1
@@ -128,7 +254,7 @@ class Syncroth(View):
                 logger.warning(f"SKU not found: {clean_entry}")
                 continue
 
-        # 1.5. Build Virtual Custom Subscriber Packs for Whatnot Export
+        # Build Virtual Custom Subscriber Packs for Whatnot Export
         for sub_name, ipn_list in subscriber_pulls.items():
             comp_parts = []
             for ipn in ipn_list:
@@ -139,12 +265,11 @@ class Syncroth(View):
                     logger.warning(f"Subscriber pack part not found for IPN: {ipn}")
 
             if comp_parts:
-                # Use a fresh, neutral base reference (or duplicate/clone attributes)
-                # so we don't accidentally include the parent title inside its own components.
+                # Use a fresh, neutral base reference
                 base_part = comp_parts[0]
                 current_date = datetime.now().strftime("%Y-%m-%d")
 
-                # Create a dedicated virtual wrapper object or clone attributes
+                # Create a dedicated virtual wrapper object
                 virtual_pack = type("VirtualPack", (object,), {})()
                 virtual_pack.pk = f"sub_{sub_name.lower()}_{current_date}"
                 virtual_pack.IPN = f"SUB_BUNDLE_{sub_name.upper()}_{current_date}"
@@ -172,7 +297,7 @@ class Syncroth(View):
 
                 export_items.append(virtual_pack)
 
-        # 2. Apply Pack Component Deductions
+        # Apply Pack Component Deductions
         for item in export_items[:]:
             part = item.part if isinstance(item, StockItem) else item
             raw_ipn = getattr(part, "_raw_ipn", part.IPN)
@@ -186,7 +311,7 @@ class Syncroth(View):
                 if hasattr(part, "_pack_qty"):
                     part._pack_qty = max(0, getattr(part, "_pack_qty", 1) - deduction)
 
-        # 3. Apply Sub-Box Pull Deductions
+        # Apply Sub-Box Pull Deductions
         filtered_export_items = []
 
         for item in export_items:
@@ -218,6 +343,7 @@ class Syncroth(View):
         return filtered_export_items
 
     def process_whatnot_only(self):
+        """Process only items listed on WhatNot."""
         field = "Listed on WhatNot"
         export_items = []
 
@@ -239,6 +365,7 @@ class Syncroth(View):
         return export_items
 
     def process_location(self, selected_location_id):
+        """Process location filter."""
         try:
             self.mode = "location"
             return list(
@@ -251,6 +378,7 @@ class Syncroth(View):
             return []
 
     def process_date_search(self, in_stock_date_param):
+        """Process date search filter."""
         try:
             self.mode = "date_search"
             date_params = Parameter.objects.filter(
@@ -267,14 +395,11 @@ class Syncroth(View):
             return []
 
     def handle_packs_ratios(self, upper_ipn, clean_entry, pack_match, requested_packs):
-        # logger.info("handle_packs_ratios -------- START")
-        # logger.info(f"handle_packs_ratios: [upper_ipn: {upper_ipn}]")
-
+        """Handle pack ratio calculations."""
         pack_consumption = {}
         export_items = []
 
         pack_match_form = re.search(r"[-]?(\d+)PACK", upper_ipn)
-        # logger.info(f"handle_packs_ratios: [pack_match_form: {pack_match_form}]")
 
         if pack_match_form:
             pack_start = pack_match_form.start()
@@ -288,24 +413,9 @@ class Syncroth(View):
             issues_per_pack = 1
             deduction_per_component = 1
 
-        # logger.info(f"handle_packs_ratios: [pack_start: {pack_start}]")
-        # logger.info(
-        #     f"handle_packs_ratios: [has_explicit_num: {has_explicit_num}]"
-        # )
-        # logger.info(
-        #     f"handle_packs_ratios: [issues_per_pack: {issues_per_pack}]"
-        # )
-        # logger.info(
-        #     f"handle_packs_ratios: [deduction_per_component: {deduction_per_component}]"
-        # )
-
         base_ipn = clean_entry[:pack_start].rstrip("-")
         after_pack = upper_ipn[pack_match.end() :].strip()
         cover_letters = "".join([c for c in after_pack if c.isalpha()])
-
-        # logger.info(f"handle_packs_ratios: [base_ipn: {base_ipn}]")
-        # logger.info(f"handle_packs_ratios: [after_pack: {after_pack}]")
-        # logger.info(f"handle_packs_ratios: [cover_letters: {cover_letters}]")
 
         if not has_explicit_num and cover_letters:
             issues_per_pack = len(cover_letters)
@@ -393,6 +503,7 @@ class Syncroth(View):
         whatnot_listing_type,
         parser_name,
     ):
+        """Handle CSV parsing and download."""
         if export_items:
             DATA_PARSERS = {
                 "description_only": build_descriptiononly_data_file,
@@ -426,6 +537,7 @@ class Syncroth(View):
         return None
 
     def handle_ajax_response(self, request, export_items):
+        """Handle AJAX response."""
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             item_ipns = [
                 getattr(
@@ -437,118 +549,3 @@ class Syncroth(View):
             ]
             return JsonResponse({"csv_text": self.csv_text, "items": item_ipns})
         return None
-
-    def process_request(self, request, source):
-        output_format = source.get("format", "").strip()
-        parser_name = source.get("parser", "whatnot").strip()
-        whatnot_listing_type = source.get("whatnot_listing_type", "Auction")
-
-        all_locations = StockLocation.objects.all()
-        locations = StockLocation.objects.annotate(
-            num_items=Count("stock_items")
-        ).filter(num_items__gt=0)
-
-        export_items = []
-
-        # Lookup Types & Parameters
-        ipn_list = source.get("ipn_list", "").strip()
-        sub_box_pulls = source.get("sub_box_pulls", "").strip()
-        packs = source.get("packs", "").strip()
-        whatnot_only = source.get("whatnot_only", "").strip().lower() in (
-            "1",
-            "true",
-            "yes",
-        )
-        selected_location_id = source.get("location", "").strip()
-        in_stock_date_param = source.get("in_stock_date", "").strip()
-
-        # =========================================================================
-        # UNIFY INPUT PARAMETERS INTO A SINGLE IPN_LIST
-        # =========================================================================
-        extra_ipns = []
-
-        # 1. Process Packs parameter
-        if packs:
-            extra_ipns.append(packs)
-
-        # 2. Process Sub-Box Pulls parameter (ensure SUB: prefix for pull lines if missing prefix)
-        if sub_box_pulls:
-            pull_lines = []
-            for line in re.split(r"[\n\r]+", sub_box_pulls):
-                line_str = line.strip()
-                if line_str:
-                    if ":" not in line_str and not line_str.startswith("-"):
-                        pull_lines.append(f"SUB: {line_str}")
-                    else:
-                        pull_lines.append(line_str)
-            if pull_lines:
-                extra_ipns.append("\n".join(pull_lines))
-
-        # 3. Pull IPNs from Location filter
-        if selected_location_id:
-            loc_ipns = self.process_location(selected_location_id)
-            extra_ipns.extend([ipn for ipn in loc_ipns if ipn])
-
-        # 4. Pull IPNs from In-Stock Date filter
-        if in_stock_date_param:
-            date_ipns = self.process_date_search(in_stock_date_param)
-            extra_ipns.extend([ipn for ipn in date_ipns if ipn])
-
-        # 5. Combine extra IPNs into the manual ipn_list
-        if extra_ipns:
-            combined_extra = "\n".join(extra_ipns)
-            ipn_list = (
-                f"{ipn_list}\n{combined_extra}".strip() if ipn_list else combined_extra
-            )
-
-        # logger.info(f"process_request [ipn_list: {ipn_list}]")
-
-        # Save the unified list into session
-        if ipn_list:
-            request.session["active_ipn_list"] = ipn_list
-
-        # =========================================================================
-        # EXECUTE UNIFIED LOOKUP
-        # =========================================================================
-        if ipn_list:
-            export_items = self.process_ipn_list(ipn_list)
-        elif whatnot_only:
-            export_items = self.process_whatnot_only()
-
-        # 3. Handle CSV Parse / Download Response
-        csv_response = self.handle_csv_parse(
-            request,
-            export_items,
-            output_format,
-            whatnot_listing_type,
-            parser_name,
-        )
-        if csv_response:
-            return csv_response
-
-        # 4. Safe AJAX response
-        ajax_response = self.handle_ajax_response(request, export_items)
-        if ajax_response:
-            return ajax_response
-
-        ipn_items = [
-            getattr(item.part if isinstance(item, StockItem) else item, "IPN", "")
-            for item in export_items
-        ]
-
-        context = {
-            "all_locations": all_locations,
-            "locations": locations,
-            "incomplete_parts_list": "\n".join(ipn_items) if export_items else "",
-            "parts_count": len(export_items),
-            "csv_text": self.csv_text,
-            "mode": self.mode,
-            "parser_name": parser_name,
-            "whatnot_listing_type": whatnot_listing_type,
-            "selected_location": selected_location_id,
-            "selected_in_stock_date": in_stock_date_param,
-        }
-
-        request.export_items = export_items
-
-        return render(request, "syncroth/data-tool.html", context)
