@@ -39,30 +39,47 @@ def fetch_issue_via_google_books(barcode: str):
                 response.status_code,
                 response.text,
             )
+
             return None, [], None
 
         data = response.json()
         if data.get("totalItems", 0) == 0 or not data.get("items"):
-            logger.info(
+            logger.warning(
                 "Spectacle: GoogleBooksService found no items for ISBN %s", clean_isbn
             )
+
             return None, [], None
 
         item = data["items"][0]
+        logger.info(
+            "Spectacle.google_books_service.fetch_issue_via_google_books -> item: %s",
+            item,
+        )
+
         volume_info = item.get("volumeInfo", {})
         book_id = item.get("id", clean_isbn)
 
         # Handle high-res cover image selection safely
         image_links = volume_info.get("imageLinks", {})
+        logger.info(
+            "Spectacle.google_books_service.fetch_issue_via_google_books -> image_links: %s",
+            image_links,
+        )
         cover_image = (
             image_links.get("extraLarge")
             or image_links.get("large")
             or image_links.get("medium")
+            or image_links.get("smallThumbnail")
             or image_links.get("small")
             or image_links.get("thumbnail", "")
         )
         if cover_image:
             cover_image = cover_image.replace("http://", "https://")
+
+        logger.info(
+            "Spectacle.google_books_service.fetch_issue_via_google_books -> cover_image: %s",
+            cover_image,
+        )
 
         pub_date = volume_info.get("publishedDate", "")
         title = volume_info.get("title", "Unknown Title")
@@ -92,8 +109,10 @@ def fetch_issue_via_google_books(barcode: str):
         logger.info(
             "Spectacle: GoogleBooksService successfully retrieved trade: %s", full_title
         )
+
         return full_anchor, all_issue_variants, f"gb_{book_id}"
 
     except Exception as err:
         logger.exception("Spectacle: GoogleBooksService query exception: %s", err)
+
         return None, [], None

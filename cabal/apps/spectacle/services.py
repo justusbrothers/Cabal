@@ -1,8 +1,11 @@
-# /plugins/Cabal/cabal/apps/services.py
+# /plugins/Cabal/cabal/apps/spectacle/services.py
 
+import logging
 import math
 import re
 import unicodedata
+
+logger = logging.getLogger("Spectacle")
 
 
 def strip_html(text: str) -> str:
@@ -86,10 +89,27 @@ def build_ipn(
     issue_number,
     volume,
     variant_char: str = "",
+    is_trade: bool = False,
 ) -> str:
+    logger.info("Spectacle.services.build_ipn -> pub_code: %s", pub_code)
+    logger.info("Spectacle.services.build_ipn -> base_ipn_slug: %s", base_ipn_slug)
+    logger.info("Spectacle.services.build_ipn -> issue_number: %s", issue_number)
+    logger.info("Spectacle.services.build_ipn -> volume: %s", volume)
+    logger.info("Spectacle.services.build_ipn -> variant_char: %s", variant_char)
+    # logger.info("Spectacle.services.build_ipn -> is_trade: %s", is_trade)
+
     """Generates standard IPN string."""
     issue_slug = str(issue_number).zfill(3)
     suffix = variant_char.upper() if variant_char else ""
+
+    if is_trade:
+        volume_slug = str(volume).zfill(3)
+        cleaned_ipn_slug = re.sub(
+            r"[-_]?(?:volume|vol)\b[-_]?\d*", "", base_ipn_slug, flags=re.IGNORECASE
+        )
+        cleaned_ipn_slug = cleaned_ipn_slug.strip("-_")
+
+        return f"TPB_{pub_code}_{cleaned_ipn_slug}-{volume_slug}"
 
     if volume and str(volume) != "1":
         return f"CB_{pub_code}_{base_ipn_slug}_V{volume}-{issue_slug}{suffix}"
