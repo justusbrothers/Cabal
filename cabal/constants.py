@@ -13,6 +13,19 @@ class PublisherEntry(TypedDict):
     locLabel: str
 
 
+CUSTOMER_CODE_MAP: dict[str, str] = {
+    # "John Doe": "JDoe",
+    # "Abbott, Darrell": "Dimebag",
+    "OG-01": "Arik",
+    "OG-03": "J3rm",
+    "OG-06": "JNor",
+    "OG-07": "Palacito",
+    "OG-08": "Leeroy",
+    "SUB-01": "MetalWiz",
+    "SUB-02": "sunbeamless",
+}
+
+
 # -----------------------------------------------------------------
 # 1. THE SINGLE SOURCE OF TRUTH REGISTRY
 # -----------------------------------------------------------------

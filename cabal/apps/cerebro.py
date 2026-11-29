@@ -44,21 +44,23 @@ def create_excel_table(
     return clean_table_name
 
 
-def generate_customer_shorthand(customer_name):
+def generate_customer_shorthand(customer_code):
     """
     Returns the IPN prefix and sheet/table name base for a customer.
-    Checks CUSTOMER_PREFIX_MAP imported from constants first;
+    Checks CUSTOMER_CODE_MAP imported from constants first;
     if not found or empty, defaults to FLname format.
     """
-    if customer_name in CUSTOMER_PREFIX_MAP and CUSTOMER_PREFIX_MAP[customer_name]:
-        return CUSTOMER_PREFIX_MAP[customer_name]
+    if customer_code in CUSTOMER_CODE_MAP and CUSTOMER_CODE_MAP[customer_code]:
+        return CUSTOMER_CODE_MAP[customer_code]
 
-    clean_str = re.sub(r"[^\w\s]", "", customer_name).strip()
+    clean_str = re.sub(r"[^\w\s]", "", customer_code).strip()
     parts = clean_str.split()
+
     if len(parts) >= 2:
         return f"{parts[0][0].upper()}{parts[-1].capitalize()}"
     elif len(parts) == 1:
         return parts[0].capitalize()
+
     return "Cust"
 
 
@@ -190,8 +192,9 @@ def generate_excel(request):
         # --- 3. Customer Order Sheets (Both Tables on One Sheet) ---
         table_counter = 1
         for customer, cust_obj in parsed_customers.items():
-            # info = cust_obj.get("info", {})
+            info = cust_obj.get("info", {})
             items = cust_obj.get("items", [])
+            customer_code = info.get("code", {})
 
             # Use substitute name from constants map if available, otherwise generate shorthand
             cust_shorthand = generate_customer_shorthand(customer)
