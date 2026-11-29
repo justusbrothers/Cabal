@@ -193,8 +193,8 @@ def get_parameter_value(part, parameter_name, default=None):
 
 
 def get_part_images(part, ref, max_images=8):
-    logger.info(f"[Syncroth:helpers:get_part_images] part: {part}")
-    logger.info(f"[Syncroth:helpers:get_part_images] ref: {ref}")
+    # logger.info(f"[Syncroth:helpers:get_part_images] part: {part}")
+    # logger.info(f"[Syncroth:helpers:get_part_images] ref: {ref}")
 
     images = []
 
@@ -204,11 +204,11 @@ def get_part_images(part, ref, max_images=8):
             if fn.endswith((".jpg", ".jpeg", ".png", ".webp", ".gif")):
                 images.append(add_domain(attachment.attachment.url))
 
-    logger.info(
-        f"[Syncroth:helpers:get_part_images] images (after attachment loop): {images}"
-    )
-    logger.info(f"[Syncroth:helpers:get_part_images] part.image: {part.image}")
-    logger.info(f"[Syncroth:helpers:get_part_images] part.image.url: {part.image.url}")
+    # logger.info(
+    #     f"[Syncroth:helpers:get_part_images] images (after attachment loop): {images}"
+    # )
+    # logger.info(f"[Syncroth:helpers:get_part_images] part.image: {part.image}")
+    # logger.info(f"[Syncroth:helpers:get_part_images] part.image.url: {part.image.url}")
 
     if (
         part.image
@@ -217,9 +217,9 @@ def get_part_images(part, ref, max_images=8):
     ):
         images.append(add_domain(part.image.url))
 
-    logger.info(
-        f"[Syncroth:helpers:get_part_images] images (after part.image check): {images}"
-    )
+    # logger.info(
+    #     f"[Syncroth:helpers:get_part_images] images (after part.image check): {images}"
+    # )
 
     seen, final = set(), []
 
@@ -231,7 +231,7 @@ def get_part_images(part, ref, max_images=8):
         if len(final) >= max_images:
             break
 
-    logger.info(f"[Syncroth:helpers:get_part_images] final: {final}")
+    # logger.info(f"[Syncroth:helpers:get_part_images] final: {final}")
 
     return final
 
