@@ -236,6 +236,7 @@ class Syncroth(View):
 
             # Handle Pack Logic
             if pack_match:
+                logger.info(f"[Syncroth:process_ipn_list] Processing pack - upper_ipn: {upper_ipn}, clean_entry: {clean_entry}")
                 pack_items, updated_consumption = self.handle_packs_ratios(
                     upper_ipn, clean_entry, pack_match, requested_packs
                 )
@@ -396,10 +397,13 @@ class Syncroth(View):
 
     def handle_packs_ratios(self, upper_ipn, clean_entry, pack_match, requested_packs):
         """Handle pack ratio calculations."""
+        logger.info(f"[Syncroth:handle_packs_ratios] Input - upper_ipn: {upper_ipn}, clean_entry: {clean_entry}, requested_packs: {requested_packs}")
         pack_consumption = {}
         export_items = []
 
+        # Add debug logging for the regex match
         pack_match_form = re.search(r"[-]?(\d+)PACK", upper_ipn)
+        logger.info(f"[Syncroth:handle_packs_ratios] pack_match_form result: {pack_match_form}")
 
         if pack_match_form:
             pack_start = pack_match_form.start()
@@ -407,21 +411,27 @@ class Syncroth(View):
             has_explicit_num = True
             issues_per_pack = int(num_before)
             deduction_per_component = issues_per_pack
+            logger.info(f"[Syncroth:handle_packs_ratios] Explicit number found - num_before: {num_before}, issues_per_pack: {issues_per_pack}")
         else:
             pack_start = upper_ipn.find("PACK")
             has_explicit_num = False
             issues_per_pack = 1
             deduction_per_component = 1
+            logger.info(f"[Syncroth:handle_packs_ratios] No explicit number - pack_start: {pack_start}")
 
         base_ipn = clean_entry[:pack_start].rstrip("-")
         after_pack = upper_ipn[pack_match.end() :].strip()
         cover_letters = "".join([c for c in after_pack if c.isalpha()])
+        logger.info(f"[Syncroth:handle_packs_ratios] base_ipn: {base_ipn}, after_pack: '{after_pack}', cover_letters: '{cover_letters}'")
 
+        # Add more debug logging here as needed
         if not has_explicit_num and cover_letters:
             issues_per_pack = len(cover_letters)
+            logger.info(f"[Syncroth:handle_packs_ratios] No explicit num, but cover letters found - setting issues_per_pack to {issues_per_pack}")
 
         if issues_per_pack == 5 and not cover_letters:
             cover_letters = "A"
+            logger.info(f"[Syncroth:handle_packs_ratios] Setting cover_letters to 'A' due to 5 issues")
 
         if has_explicit_num:
             clean_pack_ipn = f"{base_ipn}-{issues_per_pack}PACK{cover_letters}"

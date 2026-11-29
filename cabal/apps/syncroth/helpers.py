@@ -250,27 +250,35 @@ def parse_pull_line_consumption(raw_line):
     if not line:
         return {}
 
+    logger.info(f"[Syncroth:parse_pull_line_consumption] Processing line: '{line}'")
+
     qty_match = re.search(r"[xX\*](\d+)$", line)
     requested_qty = int(qty_match.group(1)) if qty_match else 1
     clean_entry = re.sub(r"[xX\*]\d+$", "", line).strip()
     upper_ipn = clean_entry.upper()
 
+    logger.info(f"[Syncroth:parse_pull_line_consumption] clean_entry: '{clean_entry}', upper_ipn: '{upper_ipn}'")
+
     consumption = {}
 
     pack_match = re.search(r"PACK", upper_ipn)
     if pack_match:
+        logger.info(f"[Syncroth:parse_pull_line_consumption] Found PACK in upper_ipn")
         pack_match_form = re.search(r"[-]?(\d+)PACK", upper_ipn)
         if pack_match_form:
             pack_start = pack_match_form.start()
             num_before = pack_match_form.group(1)
             issues_per_pack = int(num_before)
+            logger.info(f"[Syncroth:parse_pull_line_consumption] Explicit number found - num_before: {num_before}, issues_per_pack: {issues_per_pack}")
         else:
             pack_start = upper_ipn.find("PACK")
             issues_per_pack = 1
+            logger.info(f"[Syncroth:parse_pull_line_consumption] No explicit number - issues_per_pack set to 1")
 
         base_ipn = clean_entry[:pack_start].rstrip("-")
         after_pack = upper_ipn[pack_match.end() :].strip()
         cover_letters = [c for c in after_pack if c.isalpha() and c != "X"]
+        logger.info(f"[Syncroth:parse_pull_line_consumption] base_ipn: '{base_ipn}', after_pack: '{after_pack}', cover_letters: {cover_letters}")
 
         if not cover_letters:
             cover_letters = ["A"]
@@ -278,8 +286,11 @@ def parse_pull_line_consumption(raw_line):
         for letter in cover_letters:
             target_ipn = base_ipn if letter == "A" else f"{base_ipn}{letter}"
             deduction = issues_per_pack * requested_qty
+            logger.info(f"[Syncroth:parse_pull_line_consumption] Deducting {deduction} from {target_ipn}")
             consumption[target_ipn] = consumption.get(target_ipn, 0) + deduction
     else:
+        logger.info(f"[Syncroth:parse_pull_line_consumption] No PACK found - treating as regular IPN")
         consumption[clean_entry] = consumption.get(clean_entry, 0) + requested_qty
 
+    logger.info(f"[Syncroth:parse_pull_line_consumption] Final consumption dict: {consumption}")
     return consumption
