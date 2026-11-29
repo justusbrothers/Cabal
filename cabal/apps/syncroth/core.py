@@ -341,6 +341,7 @@ class Syncroth(View):
             if ipn in pull_consumption:
                 deduction = pull_consumption[ipn]
                 remaining_qty = max(0, base_qty - deduction)
+                logger.info(f"[Syncroth:process_ipn_list] Deducting {deduction} from {ipn}, base_qty: {base_qty}, remaining: {remaining_qty}")
             else:
                 remaining_qty = base_qty
 
