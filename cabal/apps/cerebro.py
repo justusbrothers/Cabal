@@ -1,3 +1,5 @@
+# /plugins/Cabal/cabal/apps/cerebro.py
+
 import io
 import json
 import re
@@ -7,8 +9,83 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
+from openpyxl.styles import Alignment
+from openpyxl.utils import get_column_letter
+from openpyxl.workbook.child import INVALID_TITLE_REGEX
+from openpyxl.worksheet.table import Table, TableStyleInfo
 
+from cabal.constants import CUSTOMER_PREFIX_MAP
 from cabal.utils import get_ipn_for_comic_title
+
+
+def create_excel_table(
+    ws, display_name, start_row, max_row, max_col, style_name="TableStyleMedium9"
+):
+    """
+    Helper function to convert a range into an official Excel Data Table with a clean table name.
+    """
+    clean_table_name = re.sub(r"\W+", "_", display_name).strip("_")
+    if not clean_table_name or clean_table_name[0].isdigit():
+        clean_table_name = f"Tbl_{clean_table_name}"
+
+    end_col_letter = get_column_letter(max_col)
+    table_range = f"A{start_row}:{end_col_letter}{max_row}"
+
+    tab = Table(displayName=clean_table_name, ref=table_range)
+    style = TableStyleInfo(
+        name=style_name,
+        showFirstColumn=False,
+        showLastColumn=False,
+        showRowStripes=True,
+        showColumnStripes=False,
+    )
+    tab.tableStyleInfo = style
+    ws.add_table(tab)
+    return clean_table_name
+
+
+def generate_customer_shorthand(customer_name):
+    """
+    Returns the IPN prefix and sheet/table name base for a customer.
+    Checks CUSTOMER_PREFIX_MAP imported from constants first;
+    if not found or empty, defaults to FLname format.
+    """
+    if customer_name in CUSTOMER_PREFIX_MAP and CUSTOMER_PREFIX_MAP[customer_name]:
+        return CUSTOMER_PREFIX_MAP[customer_name]
+
+    clean_str = re.sub(r"[^\w\s]", "", customer_name).strip()
+    parts = clean_str.split()
+    if len(parts) >= 2:
+        return f"{parts[0][0].upper()}{parts[-1].capitalize()}"
+    elif len(parts) == 1:
+        return parts[0].capitalize()
+    return "Cust"
+
+
+def apply_fluffy_row_formatting(ws, start_row, max_row, max_col, price_col=None):
+    """
+    Applies vertical row height padding and cell alignments to make table rows spacious and centered.
+    """
+    ws.row_dimensions[start_row].height = 26
+
+    for r in range(start_row, max_row + 1):
+        if r > start_row:
+            ws.row_dimensions[r].height = 21
+
+        for c in range(1, max_col + 1):
+            cell = ws.cell(row=r, column=c)
+
+            if r == start_row:
+                h_align = "center" if c in [1, 3, 5, 6] else "left"
+            else:
+                if c == 1:
+                    h_align = "center"
+                elif c == price_col:
+                    h_align = "right"
+                else:
+                    h_align = "left"
+
+            cell.alignment = Alignment(horizontal=h_align, vertical="center")
 
 
 @xframe_options_sameorigin
@@ -31,13 +108,12 @@ def generate_excel(request):
     penguin_orders = data.get("penguinOrders", {})
     parsed_customers = data.get("parsedCustomers", {})
 
-    # Shared cache across the request execution to prevent redundant DB queries for duplicate comic titles
     ipn_cache = {}
-
+    master_assigned_ipns = []
     output = io.BytesIO()
 
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        # --- 1. Lunar Orders Sheet ---
+        # --- 1. Lunar Master Orders Sheet ---
         lunar_rows = []
         for item in lunar_orders.values():
             comic_title = item.get("comic", "")
@@ -45,24 +121,33 @@ def generate_excel(request):
             customers_str = ", ".join(item.get("customers", {}).keys())
 
             lunar_rows.append({
-                "Total Qty": item.get("qty"),
+                "Qty": item.get("qty"),
                 "Comic Title": comic_title,
                 "IPN": ipn_val,
                 "Publisher": item.get("publisher"),
                 "Lunar Code": item.get("lunar"),
                 "FOC Date": item.get("focDate"),
                 "Customer Name(s)": customers_str,
-                "Price": f"${item.get('price', 0)}",
+                "Price": item.get("price", 0),
             })
 
         df_lunar = pd.DataFrame(lunar_rows)
-        df_lunar.to_excel(writer, sheet_name="🌕 Lunar Orders", startrow=2, index=False)
+        df_lunar.to_excel(writer, sheet_name="🌕 Lunar Orders", startrow=0, index=False)
         ws_lunar = writer.sheets["🌕 Lunar Orders"]
-        ws_lunar.cell(
-            row=1, column=1, value="LUNAR DISTRIBUTION - FILTERED MASTER ORDERS"
-        )
 
-        # --- 2. Penguin Orders Sheet ---
+        for r in range(2, 2 + len(lunar_rows)):
+            ws_lunar.cell(row=r, column=8).number_format = '"$"#,##0.00'
+
+        if lunar_rows:
+            max_r = 1 + len(lunar_rows)
+            create_excel_table(
+                ws_lunar, "Master_Lunar_Orders", start_row=1, max_row=max_r, max_col=8
+            )
+            apply_fluffy_row_formatting(
+                ws_lunar, start_row=1, max_row=max_r, max_col=8, price_col=8
+            )
+
+        # --- 2. Penguin Master Orders Sheet ---
         penguin_rows = []
         for item in penguin_orders.values():
             comic_title = item.get("comic", "")
@@ -70,100 +155,266 @@ def generate_excel(request):
             customers_str = ", ".join(item.get("customers", {}).keys())
 
             penguin_rows.append({
-                "Total Qty": item.get("qty"),
+                "Qty": item.get("qty"),
                 "Comic Title": comic_title,
                 "IPN": ipn_val,
                 "Publisher": item.get("publisher"),
                 "UPC / ISBN": item.get("upc"),
                 "FOC Date": item.get("focDate"),
                 "Customer Name(s)": customers_str,
-                "Price": f"${item.get('price', 0)}",
+                "Price": item.get("price", 0),
             })
 
         df_penguin = pd.DataFrame(penguin_rows)
         df_penguin.to_excel(
-            writer, sheet_name="🐧 Penguin Orders", startrow=2, index=False
+            writer, sheet_name="🐧 Penguin Orders", startrow=0, index=False
         )
         ws_penguin = writer.sheets["🐧 Penguin Orders"]
-        ws_penguin.cell(
-            row=1,
-            column=1,
-            value="PENGUIN RANDOM HOUSE - FILTERED MASTER ORDERS",
-        )
 
-        # --- 3. Customer Order Sheets ---
+        for r in range(2, 2 + len(penguin_rows)):
+            ws_penguin.cell(row=r, column=8).number_format = '"$"#,##0.00'
+
+        if penguin_rows:
+            max_r = 1 + len(penguin_rows)
+            create_excel_table(
+                ws_penguin,
+                "Master_Penguin_Orders",
+                start_row=1,
+                max_row=max_r,
+                max_col=8,
+            )
+            apply_fluffy_row_formatting(
+                ws_penguin, start_row=1, max_row=max_r, max_col=8, price_col=8
+            )
+
+        # --- 3. Customer Order Sheets (Both Tables on One Sheet) ---
+        table_counter = 1
         for customer, cust_obj in parsed_customers.items():
-            info = cust_obj.get("info", {})
+            # info = cust_obj.get("info", {})
             items = cust_obj.get("items", [])
 
-            cust_rows = []
-            total_qty = 0
-            raw_total_price = 0.0
+            # Use substitute name from constants map if available, otherwise generate shorthand
+            cust_shorthand = generate_customer_shorthand(customer)
+
+            cust_loaded_rows = []
+            cust_tbd_rows = []
 
             for item in items:
+                qty = float(item.get("qty", 0) or 0)
                 comic_title = item.get("comic", "")
                 ipn_val = get_ipn_for_comic_title(comic_title, ipn_cache)
-
-                qty = float(item.get("qty", 0) or 0)
+                publisher = item.get("publisher")
+                lunar_code = item.get("lunar")
+                foc_date = item.get("focDate")
                 price = float(item.get("price", 0) or 0)
-                total_qty += qty
-                raw_total_price += price
 
-                cust_rows.append({
-                    "Qty": item.get("qty"),
-                    "Comic Title": comic_title,
-                    "IPN": ipn_val,
-                    "Publisher": item.get("publisher"),
-                    "Lunar Code": item.get("lunar"),
-                    "FOC Date": item.get("focDate"),
-                    "Price": f"${price}",
-                })
+                if ipn_val != "NO_IPN_ASSIGNED":
+                    prefixed_ipn = f"{cust_shorthand}:{ipn_val}"
+                    cust_loaded_rows.append({
+                        "Qty": qty,
+                        "Comic Title": comic_title,
+                        "IPN": prefixed_ipn,
+                        "Publisher": publisher,
+                        "Lunar Code": lunar_code,
+                        "FOC Date": foc_date,
+                        "Price": price,
+                    })
 
-            discounted_total = raw_total_price * 0.9
+                    master_assigned_ipns.append({
+                        "Qty": qty,
+                        "Comic Title": comic_title,
+                        "Prefixed IPN": prefixed_ipn,
+                        "Publisher": publisher,
+                        "Lunar Code": lunar_code,
+                        "FOC Date": foc_date,
+                        "Price": price,
+                        "Customer Name": customer,
+                    })
+                else:
+                    cust_tbd_rows.append({
+                        "Qty": qty,
+                        "Comic Title": comic_title,
+                        "IPN": "NO_IPN_ASSIGNED",
+                        "Publisher": publisher,
+                        "Lunar Code": lunar_code,
+                        "FOC Date": foc_date,
+                        "Price": price,
+                    })
 
-            # Append summary row
-            cust_rows.append({
-                "Qty": total_qty,
+            assigned_count = len(cust_loaded_rows)
+            tbd_count = len(cust_tbd_rows)
+
+            # Use substitute name (shorthand) for sheet tabs and table naming
+            clean_name = INVALID_TITLE_REGEX.sub("-", cust_shorthand)
+            clean_name = clean_name.strip("' -")
+            if not clean_name:
+                clean_name = "Customer"
+
+            if tbd_count > 0:
+                count_suffix = f" ({assigned_count},{tbd_count})"
+            else:
+                count_suffix = f" ({assigned_count})"
+
+            max_base_len = 31 - len(count_suffix)
+            truncated_base = clean_name[:max_base_len].strip("' -")
+            customer_sheet_name = f"{truncated_base}{count_suffix}"
+
+            clean_cust_identifier = (
+                re.sub(r"\W+", "_", clean_name).strip("_")
+                or f"Customer_{table_counter}"
+            )
+
+            # --- TABLE 1: Active Assigned Items ---
+            loaded_table_name = f"{clean_cust_identifier}_Loaded"
+            data_start_row_1 = 2
+
+            if assigned_count > 0:
+                qty_formula = f"=SUM({loaded_table_name}[Qty])"
+                price_formula = f"=ROUND(SUM({loaded_table_name}[Price]) * 0.9, 2)"
+            else:
+                qty_formula = 0
+                price_formula = 0.0
+
+            cust_loaded_rows.append({
+                "Qty": qty_formula,
                 "Comic Title": "Total (10% Discount Applied)",
                 "IPN": "",
                 "Publisher": "",
                 "Lunar Code": "",
                 "FOC Date": "",
-                "Price": f"${discounted_total:.2f}",
+                "Price": price_formula,
             })
 
-            df_cust = pd.DataFrame(cust_rows)
-
-            # Excel sheet names have a max length of 31 characters and invalid character restrictions
-            safe_sheet_name = re.sub(r"[\\/*?:\[\]]", "", customer)[:31]
-            if not safe_sheet_name:
-                safe_sheet_name = "Customer"
-
-            df_cust.to_excel(
-                writer, sheet_name=safe_sheet_name, startrow=6, index=False
+            df_loaded = pd.DataFrame(cust_loaded_rows)
+            df_loaded.to_excel(
+                writer, sheet_name=customer_sheet_name, startrow=0, index=False
             )
-            ws_cust = writer.sheets[safe_sheet_name]
 
-            # Header details
-            ws_cust.cell(row=1, column=1, value="CUSTOMER ORDER SHEET")
-            ws_cust.cell(row=2, column=1, value="Customer:")
-            ws_cust.cell(row=2, column=2, value=customer)
-            ws_cust.cell(row=3, column=1, value="Customer Code:")
-            ws_cust.cell(row=3, column=2, value=info.get("code", ""))
-            ws_cust.cell(row=4, column=1, value="Email:")
-            ws_cust.cell(row=4, column=2, value=info.get("email", ""))
-            ws_cust.cell(row=5, column=1, value="Phone:")
-            ws_cust.cell(row=5, column=2, value=info.get("phone", ""))
+            ws_cust = writer.sheets[customer_sheet_name]
 
-        # --- 4. Auto-fit column widths across all sheets ---
+            for r in range(data_start_row_1, data_start_row_1 + len(cust_loaded_rows)):
+                ws_cust.cell(row=r, column=7).number_format = '"$"#,##0.00'
+
+            t1_max_data_row = 1 + assigned_count
+            create_excel_table(
+                ws_cust,
+                loaded_table_name,
+                start_row=1,
+                max_row=t1_max_data_row,
+                max_col=7,
+                style_name="TableStyleMedium2",
+            )
+            apply_fluffy_row_formatting(
+                ws_cust,
+                start_row=1,
+                max_row=data_start_row_1 + len(cust_loaded_rows) - 1,
+                max_col=7,
+                price_col=7,
+            )
+
+            # --- TABLE 2: Unassigned TBD Items ---
+            if tbd_count > 0:
+                tbd_table_name = f"{clean_cust_identifier}_TBD"
+
+                t2_header_row = len(cust_loaded_rows) + 4
+                t2_data_start_row = t2_header_row + 1
+
+                tbd_qty_formula = f"=SUM({tbd_table_name}[Qty])"
+                tbd_price_formula = f"=ROUND(SUM({tbd_table_name}[Price]) * 0.9, 2)"
+
+                cust_tbd_rows.append({
+                    "Qty": tbd_qty_formula,
+                    "Comic Title": "Total Unassigned (10% Discount Applied)",
+                    "IPN": "",
+                    "Publisher": "",
+                    "Lunar Code": "",
+                    "FOC Date": "",
+                    "Price": tbd_price_formula,
+                })
+
+                df_tbd = pd.DataFrame(cust_tbd_rows)
+                df_tbd.to_excel(
+                    writer,
+                    sheet_name=customer_sheet_name,
+                    startrow=t2_header_row - 1,
+                    index=False,
+                )
+
+                for r in range(
+                    t2_data_start_row, t2_data_start_row + len(cust_tbd_rows)
+                ):
+                    ws_cust.cell(row=r, column=7).number_format = '"$"#,##0.00'
+
+                t2_max_data_row = t2_header_row + tbd_count
+                create_excel_table(
+                    ws_cust,
+                    tbd_table_name,
+                    start_row=t2_header_row,
+                    max_row=t2_max_data_row,
+                    max_col=7,
+                    style_name="TableStyleMedium5",
+                )
+                apply_fluffy_row_formatting(
+                    ws_cust,
+                    start_row=t2_header_row,
+                    max_row=t2_data_start_row + len(cust_tbd_rows) - 1,
+                    max_col=7,
+                    price_col=7,
+                )
+
+                # --- Hide clutter columns on customer sheets ---
+                # ws_cust.column_dimensions['D'].hidden = True  # Publisher
+                ws_cust.column_dimensions["E"].hidden = True  # Lunar Code
+                ws_cust.column_dimensions["F"].hidden = True  # FOC Date
+
+            table_counter += 1
+
+        # --- 4. All Assigned IPNs Master Summary Sheet ---
+        if master_assigned_ipns:
+            df_all_ipns = pd.DataFrame(master_assigned_ipns)
+            summary_sheet_name = "📋 All Assigned IPNs"
+            df_all_ipns.to_excel(
+                writer, sheet_name=summary_sheet_name, startrow=0, index=False
+            )
+            ws_all_ipns = writer.sheets[summary_sheet_name]
+
+            for r in range(2, 2 + len(master_assigned_ipns)):
+                ws_all_ipns.cell(row=r, column=7).number_format = '"$"#,##0.00'
+
+            max_r = 1 + len(master_assigned_ipns)
+            create_excel_table(
+                ws_all_ipns,
+                "Master_All_Assigned_IPNs",
+                start_row=1,
+                max_row=max_r,
+                max_col=8,
+                style_name="TableStyleMedium9",
+            )
+            apply_fluffy_row_formatting(
+                ws_all_ipns, start_row=1, max_row=max_r, max_col=8, price_col=7
+            )
+
+            # --- Hide clutter columns on customer sheets ---
+            # ws_all_ipns.column_dimensions['D'].hidden = True  # Publisher
+            ws_all_ipns.column_dimensions["E"].hidden = True  # Lunar Code
+            ws_all_ipns.column_dimensions["F"].hidden = True  # FOC Date
+            ws_all_ipns.column_dimensions["H"].hidden = True  # Customer Name
+
+        # --- 5. Auto-fit column widths nicely and spacious across all sheets ---
         for sheet in writer.sheets.values():
             for col in sheet.columns:
                 max_len = 0
                 col_letter = col[0].column_letter
                 for cell in col:
                     if cell.value is not None:
-                        max_len = max(max_len, len(str(cell.value)))
-                sheet.column_dimensions[col_letter].width = max(max_len + 3, 10)
+                        cell_str = str(cell.value)
+                        if cell_str.startswith("="):
+                            cell_len = 12
+                        else:
+                            cell_len = len(cell_str)
+                        max_len = max(max_len, cell_len)
+
+                sheet.column_dimensions[col_letter].width = max(max_len + 5, 12)
 
     output.seek(0)
     response = HttpResponse(
