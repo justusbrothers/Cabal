@@ -71,6 +71,7 @@ async function fetchTableData() {
         runtimeCache.buyers = data.buyers || [];
         runtimeCache.tippers = data.tippers || [];
 
+        syncExportButtonState();
         renderActiveTables();
     } catch (error) {
         console.error("Error fetching table data:", error);
@@ -226,6 +227,73 @@ function updatePaginationUI(storeKey, totalCount) {
             </div>
         </div>
     `;
+}
+
+async function handleExportExcel() {
+    if (!exportBtn) return;
+
+    const originalHtml = exportBtn.innerHTML;
+    exportBtn.disabled = true;
+    exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Generating Excel...';
+
+    try {
+        const exportUrl = window.ExporterConfig?.exportUrl || window.location.pathname;
+        const response = await fetch(exportUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': window.ExporterConfig?.csrfToken || ''
+            }
+        });
+
+        const contentType = response.headers.get('content-type') || '';
+        if (!response.ok || contentType.includes('application/json')) {
+            let errMsg = 'Failed to generate Excel report.';
+            try {
+                const errJson = await response.json();
+                errMsg = errJson.error || errJson.message || errMsg;
+            } catch (_) {
+                // ignore JSON parse error if non-JSON
+            }
+            throw new Error(errMsg);
+        }
+
+        const blob = await response.blob();
+        const disposition = response.headers.get('Content-Disposition') || '';
+        const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+        const filename = filenameMatch ? filenameMatch[1] : 'Whatnot_CustomerExporter_Report.xlsx';
+
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+
+        if (typeof updateStatus === 'function') {
+            updateStatus(`Downloaded ${filename}`, 'success');
+        }
+    } catch (error) {
+        console.error('Export error:', error);
+        if (typeof updateStatus === 'function') {
+            updateStatus(`Export failed: ${error.message}`, 'danger');
+        }
+    } finally {
+        syncExportButtonState();
+        exportBtn.innerHTML = originalHtml;
+    }
+}
+
+function syncExportButtonState() {
+    if (!exportBtn) return;
+    const hasBuyers = Array.isArray(runtimeCache?.buyers) && runtimeCache.buyers.length > 0;
+    const hasTippers = Array.isArray(runtimeCache?.tippers) && runtimeCache.tippers.length > 0;
+    exportBtn.disabled = !(hasBuyers || hasTippers);
+}
+
+if (exportBtn) {
+    exportBtn.addEventListener('click', handleExportExcel);
 }
 
 // Bulk File Parser Pipeline (Direct to Backend Database)

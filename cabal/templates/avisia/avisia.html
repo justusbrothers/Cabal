@@ -20,6 +20,7 @@
         window.ExporterConfig = {
             uploadUrl: "{% url 'plugin:cabal:avisia-upload-customers' %}",
             dataUrl: "{% url 'plugin:cabal:avisia-get-customers' %}",
+            exportUrl: window.location.pathname,
             csrfToken: "{{ csrf_token }}"
         };
     </script>
@@ -65,7 +66,7 @@
             </div>
         </div>
         
-        <div class="card rounded p-3 mb-3 shadow-sm d-none">
+        <div class="card rounded p-3 mb-3 shadow-sm">
             <div class="card-body p-0">
                 <p>Drop your massive Whatnot Earnings CSV export file below. The engine chunks data on the fly inside IndexedDB to secure fast deduplication without blowing up browser tab memory limits.</p>
                 
@@ -77,7 +78,7 @@
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="d-flex gap-2">
                         <button id="processBtn" class="btn btn-primary"><i class="fas fa-magic me-1"></i> Parse & Process CSV</button>
-                        <button id="exportBtn" class="btn btn-success" disabled><i class="fas fa-file-excel me-1"></i> Download Excel Report</button>
+                        <button id="exportBtn" class="btn btn-success"><i class="fas fa-file-excel me-1"></i> Download Excel Report</button>
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-danger" onclick="handleDeleteDatabase()"><i class="fas fa-trash-alt me-1"></i> Clear Data Cache</button>
                 </div>
