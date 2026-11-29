@@ -14,7 +14,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.workbook.child import INVALID_TITLE_REGEX
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-from cabal.constants import CUSTOMER_PREFIX_MAP
+from cabal.constants import CUSTOMER_CODE_MAP
 from cabal.utils import get_ipn_for_comic_title
 
 
