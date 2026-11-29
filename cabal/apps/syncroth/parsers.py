@@ -143,7 +143,7 @@ def build_whatnot_data_file(
 
         is_pack_item = bool(getattr(part, "_is_pack_inheritance", False)) and bool(
             getattr(part, "_pack_components", [])
-        )
+        ) and getattr(part, "_pack_type", "") != "Subscriber Pull Bundle"
 
         if is_pack_item:
             pack_multiplier = getattr(part, "_pack_qty", 1)
