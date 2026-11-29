@@ -165,6 +165,8 @@ class Syncroth(View):
         return render(request, "syncroth/data-tool.html", context)
 
     def process_request(self, request, source):
+        logger.info(f"[Syncroth:process_request] --------------------------------")
+
         """Main entry point for processing requests."""
         # Parse input parameters
         params = self.parse_input_parameters(source)
