@@ -17,75 +17,57 @@ def fix_word_case(match):
 
 
 def clean_text(text: str, ascii_only: bool = False) -> str:
-    """Global helper to repair encoding glitches, replace corrupted symbols,
-    fix mid-word casing (e.g. 'JiméNez' -> 'Jiménez'), and normalize titles
-    and descriptions across all Cabal tools.
+    """Global helper to replace corrupted symbols, fix character encoding
+    gl glitches via explicit mapping, and normalize titles across all Cabal tools.
     """
-
-    # logger.info(
-    #     f"Cabal.utils: clean_text (as param): text: {text}"
-    # )
-
     if not text or not isinstance(text, str):
         return text if text is not None else ""
 
-    # 1. Repair double-encoded UTF-8 / Latin-1 byte corruption (Mojibake)
-    try:
-        text = text.encode("latin-1").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        pass
+    # 1. Normalize Unicode (NFC joins base characters + accents consistently)
+    text = unicodedata.normalize("NFC", text)
 
-    # logger.info(
-    #     f"Cabal.utils: clean_text (after step 1): text: {text}"
-    # )
-
-    # 2. Fix specific corrupted strings
+    # 2. Specific known corruptions and symbol replacements
     known_replacements = {
-        "Benoît": "Benoit",
-        "Šejić": "Sejic",
-        "šEji■": "Sejic",
-        "Ribić": "Ribic",
-        "Fernández": "Fernandez",
+        # Garbled Mojibake strings
+        "Å ejiÄ‡": "Sejic",
+        "SebastiĂ¡n": "Sebastian",
         "BjĂ¶rn": "Bjorn",
-        "López": "Lopez",
+        "FornĂ©s": "Fornes",
+        # Standard accented / special character mappings & Creator names
+        # "Balám": "Balam",
+        # "Benoît": "Benoit",
+        # "Björn": "Björn",
+        # "Fernández": "Fernandez",
+        # "Kivelä": "Kivela",
+        # "Kudrański": "Kudranski",
+        # "López": "Lopez",
+        # "Martín": "Martin",
+        # "Ribić": "Ribic",
+        # "Sebastián": "Sebastian",
+        # "Šejić": "Sejic",
+        # "šEji■": "Sejic",
+        # Punctuation & symbols
         "—": "&mdash;",
         "“": '"',
         "”": '"',
         "‘": "'",
         "’": "'",
+        "■": "",
     }
+
     for bad_str, good_str in known_replacements.items():
         text = text.replace(bad_str, good_str)
 
-    # logger.info(
-    #     f"Cabal.utils: clean_text (after step 2): text: {text}"
-    # )
+    # 3. Ensure proper spacing around ellipses if attached directly to words (e.g., "find…until" -> "find… until")
+    text = re.sub(r"([a-zA-Z])…([a-zA-Z])", r"\1… \2", text)
 
-    # 3. Unicode Normalization (NFC joins base characters + accents)
-    text = unicodedata.normalize("NFC", text)
-
-    # logger.info(
-    #     f"Cabal.utils: clean_text (after step 3): text: {text}"
-    # )
-
-    # 4. Fix mid-word casing corruption (e.g. "JiméNez" -> "Jiménez")
-    # text = re.sub(r"\b[a-zA-Z\u00C0-\u024F]+\b", fix_word_case, text)
-
-    # logger.info(
-    #     f"Cabal.utils: clean_text (after step 4): text: {text}"
-    # )
-
-    # 5. Optional: Convert accents to ASCII for font compatibility
+    # 4. Optional: Strip any remaining accents if ascii_only is requested
     if ascii_only:
-        text = (
-            unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("utf-8")
-        )
+        nfkd_form = unicodedata.normalize("NFKD", text)
+        text = "".join([c for c in nfkd_form if not unicodedata.combining(c)])
+        text = text.encode("ascii", "ignore").decode("utf-8")
 
-    # logger.info(
-    #     f"Cabal.utils: clean_text (after step 5): text: {text}"
-    # )
-
-    # 6. Clean up redundant whitespace
+    # 5. Clean up redundant whitespace
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -101,8 +83,7 @@ def normalize_title_trailing_the(title: str) -> str:
     if not title:
         return ""
 
-    # 1. Match 'The <Series Name>' followed by '#', 'Vol.', '-', or end of string
-    # Captures: Group 1 = Series Name, Group 2 = Rest of title starting with separator
+    # Match 'The <Series Name>' followed by '#', 'Vol.', '-', or end of string
     title_pattern = re.compile(
         r"^The\s+(.+?)(\s*(?:#|Vol\.|-|\bCover\b).*|$)", re.IGNORECASE
     )
@@ -110,7 +91,7 @@ def normalize_title_trailing_the(title: str) -> str:
     if title_pattern.search(title):
         title = title_pattern.sub(r"\1, The\2", title)
 
-    # 2. Clean up any double spaces or awkward spacing around commas
+    # Clean up spacing around commas and extra spaces
     title = re.sub(r"\s*,\s*", ", ", title)
     title = re.sub(r"\s+", " ", title)
 
