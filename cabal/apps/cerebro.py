@@ -50,9 +50,11 @@ def generate_customer_shorthand(customer_code):
     Checks CUSTOMER_CODE_MAP imported from constants first;
     if not found or empty, defaults to FLname format.
     """
+    # First check if we have a direct mapping in CUSTOMER_CODE_MAP
     if customer_code in CUSTOMER_CODE_MAP and CUSTOMER_CODE_MAP[customer_code]:
         return CUSTOMER_CODE_MAP[customer_code]
 
+    # If no direct mapping, fall back to generating from the code itself
     clean_str = re.sub(r"[^\w\s]", "", customer_code).strip()
     parts = clean_str.split()
 
@@ -197,7 +199,7 @@ def generate_excel(request):
             customer_code = info.get("code", {})
 
             # Use substitute name from constants map if available, otherwise generate shorthand
-            cust_shorthand = generate_customer_shorthand(customer)
+            cust_shorthand = generate_customer_shorthand(customer_code)
 
             cust_loaded_rows = []
             cust_tbd_rows = []
