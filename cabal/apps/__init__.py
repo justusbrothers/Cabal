@@ -8,6 +8,7 @@ from .nexus import AttachPartImage, Nexus
 from .oracle import Oracle
 from .quantify import Quantify
 from .spectacle import Spectacle
+from .studio import Studio
 from .syncroth import Syncroth, WeeklyReportPDFView
 from .vanguard import LookupPacksApiView, LookupSinceApiView, Vanguard
 
@@ -25,6 +26,7 @@ __all__ = [
     "Oracle",
     "Quantify",
     "Spectacle",
+    "Studio",
     "Syncroth",
     "upload_customers",
     "Vanguard",

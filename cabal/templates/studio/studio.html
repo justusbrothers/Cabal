@@ -1,0 +1,76 @@
+<!-- /plugins/Cabal/cabal/templates/studio/studio.html -->
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-3" style="height: calc(100vh - 70px); display: flex; flex-direction: column;">
+    <!-- Top Control Bar -->
+    <div class="card p-2 mb-2 bg-dark text-white shadow-sm">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <input type="text" id="vdoRoomInput" class="form-control form-control-sm" placeholder="VDO.Ninja Room Name" value="just-us-brothers">
+            </div>
+            <div class="col-md-4">
+                <input type="text" id="whatnotShowInput" class="form-control form-control-sm" placeholder="Whatnot Live Stream URL">
+            </div>
+            <div class="col-md-3">
+                <input type="text" id="whatnotChatInput" class="form-control form-control-sm" placeholder="Whatnot Chat URL">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary btn-sm w-100" id="updateStudioBtn">Launch Studio</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Studio Split Grid -->
+    <div class="row g-2 flex-grow-1" style="height: 100%;">
+        <!-- Left Column: VDO.Ninja Guest/Director Frame -->
+        <div class="col-md-8 d-flex flex-column h-100">
+            <div class="card flex-grow-1 shadow-sm d-flex flex-column overflow-hidden bg-dark">
+                <div class="card-header py-1 px-2 d-flex justify-content-between align-items-center bg-secondary text-white">
+                    <span class="font-weight-bold">VDO.Ninja Guest Studio & Director</span>
+                    <div>
+                        <button class="btn btn-sm btn-dark py-0 px-1" id="muteMicBtn" title="Toggle Mic"><i class="fas fa-microphone"></i></button>
+                        <button class="btn btn-sm btn-dark py-0 px-1" id="toggleCamBtn" title="Toggle Cam"><i class="fas fa-video"></i></button>
+                        <a href="https://vdo.ninja/?push=just-us-brothers" target="_blank" id="guestLink" class="btn btn-sm btn-link text-white py-0 px-1" title="Open Guest Push Link"><i class="fas fa-external-link-alt"></i></a>
+                    </div>
+                </div>
+                <div class="card-body p-0 flex-grow-1 position-relative">
+                    <iframe id="vdoFrame" src="" style="width: 100%; height: 100%; border: none;" allow="camera *; microphone *; display-capture *; autoplay *; encrypted-media *; fullscreen *"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Whatnot Stream & Chat -->
+        <div class="col-md-4 d-flex flex-column h-100">
+            <!-- Top Right: Whatnot Show Stream -->
+            <div class="card flex-grow-1 mb-2 shadow-sm d-flex flex-column overflow-hidden bg-dark">
+                <div class="card-header py-1 px-2 bg-secondary text-white d-flex justify-content-between align-items-center">
+                    <span>Whatnot Live Stream</span>
+                </div>
+                <div class="card-body p-0 flex-grow-1 position-relative overflow-hidden">
+                    <iframe id="whatnotShowFrame"
+                            src=""
+                            style="width: 100%; height: 100%; border: none;"
+                            allow="autoplay; encrypted-media; picture-in-picture">
+                    </iframe>
+                </div>
+            </div>
+
+            <!-- Bottom Right: Whatnot Live Chat -->
+            <div class="card flex-grow-2 shadow-sm d-flex flex-column overflow-hidden bg-dark" style="flex: 1.5;">
+                <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden;">
+                    <iframe id="whatnotChatFrame"
+                            src=""
+                            style="width: 100%; height: 140%; border: none; margin-top: -30%;"
+                            allow="autoplay">
+                    </iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{% static 'plugins/cabal/cabal/js/studio/studio.js' %}"></script>
+{% endblock %}

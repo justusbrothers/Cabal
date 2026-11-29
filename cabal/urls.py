@@ -15,6 +15,7 @@ from .apps import (
     Oracle,
     Quantify,
     Spectacle,
+    Studio,
     Syncroth,
     Vanguard,
     WeeklyReportPDFView,
@@ -43,6 +44,7 @@ urlpatterns = [
     path("oracle/", Oracle.as_view(), name="oracle"),
     path("quantify/", Quantify.as_view(), name="quantify"),
     path("spectacle/", Spectacle.as_view(), name="spectacle"),
+    path("studio/", Studio.as_view(), name="studio"),
     path("syncroth/", Syncroth.as_view(), name="syncroth"),
     path("vanguard/", Vanguard.as_view(), name="vanguard"),
     path(
