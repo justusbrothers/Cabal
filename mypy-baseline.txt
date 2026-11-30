@@ -1,0 +1,11 @@
+cabal/apps/spectacle/google_books_service.py:107: error: Need type annotation for "all_issue_variants" (hint: "all_issue_variants: list[<type>] = ...")  [var-annotated]
+cabal/utils/comics.py:164: error: Incompatible default for parameter "cache_dict" (default has type "None", parameter has type "dict[Any, Any]")  [assignment]
+cabal/utils/comics.py:164: note: PEP 484 prohibits implicit Optional. Accordingly, mypy has changed its default to no_implicit_optional=True
+cabal/utils/comics.py:164: note: Use https://github.com/hauntsaninja/no_implicit_optional to automatically upgrade your codebase
+cabal/apps/spectacle/mokkari_service.py:32: error: Incompatible default for parameter "metron_user" (default has type "None", parameter has type "str")  [assignment]
+cabal/apps/spectacle/mokkari_service.py:32: note: PEP 484 prohibits implicit Optional. Accordingly, mypy has changed its default to no_implicit_optional=True
+cabal/apps/spectacle/mokkari_service.py:32: note: Use https://github.com/hauntsaninja/no_implicit_optional to automatically upgrade your codebase
+cabal/apps/spectacle/mokkari_service.py:33: error: Incompatible default for parameter "metron_pass" (default has type "None", parameter has type "str")  [assignment]
+cabal/apps/spectacle/mokkari_service.py:33: note: PEP 484 prohibits implicit Optional. Accordingly, mypy has changed its default to no_implicit_optional=True
+cabal/apps/spectacle/mokkari_service.py:33: note: Use https://github.com/hauntsaninja/no_implicit_optional to automatically upgrade your codebase
+Found 4 errors in 3 files (checked 53 source files)
