@@ -77,7 +77,6 @@ def build_ipn(
     logger.info("Spectacle.services.build_ipn -> issue_number: %s", issue_number)
     logger.info("Spectacle.services.build_ipn -> volume: %s", volume)
     logger.info("Spectacle.services.build_ipn -> variant_char: %s", variant_char)
-    # logger.info("Spectacle.services.build_ipn -> is_trade: %s", is_trade)
 
     """Generates standard IPN string."""
     issue_slug = str(issue_number).zfill(3)

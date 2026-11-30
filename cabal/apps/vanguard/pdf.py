@@ -29,9 +29,6 @@ logger = logging.getLogger("Vanguard")
 
 def generate_pdf_response(items, sub_pulls_raw):
     """Builds the PDF document using ReportLab and returns an HttpResponse."""
-    # logger.info(f"🔍 [Vanguard:generate_pdf_response] items: {items}")
-    # logger.info(f"🔍 [Vanguard:generate_pdf_response] sub_pulls_raw: {sub_pulls_raw}")
-
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer,
@@ -109,8 +106,6 @@ def generate_pdf_response(items, sub_pulls_raw):
 
         if is_pack:
             components = VanguardParser.get_pack_components(item)
-            # logger.info(f"🔍 [Vanguard:generate_pdf_response] Collected pack: {title}")
-
             pack_data_list.append({"title": title, "components": components})
 
     # 2. Sort alphabetically by title (case-insensitive)
@@ -124,7 +119,6 @@ def generate_pdf_response(items, sub_pulls_raw):
         title = pack_data["title"]
         components = pack_data["components"]
 
-        # logger.info(f"🔍 [Vanguard:generate_pdf_response] sorted pack_count: {pack_count} for {title}")
 
         pack_block = [Paragraph(f"PACK #{pack_count}: {title}", h3_style)]
 
@@ -160,20 +154,10 @@ def generate_pdf_response(items, sub_pulls_raw):
 
     # Section 3: Sub Box Pull Requests with Retail Pricing & Totals
     sub_totals_data = VanguardParser.calculate_sub_totals(sub_pulls_raw)
-    # logger.info(f"🔍 [Vanguard] sub_totals_data: {sub_totals_data}")
-
     grouped_sub_pulls = sub_totals_data["breakdown"]
-    # logger.info(f"🔍 [Vanguard] grouped_sub_pulls: {grouped_sub_pulls}")
-
     customer_totals = sub_totals_data["customer_totals"]
-    # logger.info(f"🔍 [Vanguard] customer_totals: {customer_totals}")
-
     grand_total = sub_totals_data["grand_total"]
-    # logger.info(f"🔍 [Vanguard] grand_total: {grand_total}")
-
     discounted_grand_total = grand_total * (1 - DISCOUNT_RATE)
-    # logger.info(f"🔍 [Vanguard] discounted_grand_total: {discounted_grand_total}")
-
     if grouped_sub_pulls:
         story.append(Spacer(1, 10))
         story.append(
@@ -235,6 +219,5 @@ def generate_pdf_response(items, sub_pulls_raw):
     response = HttpResponse(buffer, content_type="application/pdf")
     response["Content-Disposition"] = 'inline; filename="game_day_strategy_report.pdf"'
 
-    # logger.info("🔍 [Vanguard] ---- END LOOP ----")
 
     return response

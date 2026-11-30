@@ -22,8 +22,6 @@ class AttachPartImage(APIView):
         part_id = request.data.get("part_id")
         image_url = request.data.get("image_url")
 
-        # logger.debug(f"[Nexus:AttachPartImageView] part_id: '{part_id}'")
-        # logger.debug(f"[Nexus:AttachPartImageView] image_url: '{image_url}'")
 
         if not part_id or not image_url:
             return JsonResponse(

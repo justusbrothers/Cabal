@@ -34,18 +34,6 @@ def clean_text(text: str, ascii_only: bool = False) -> str:
         "BjĂ¶rn": "Bjorn",
         "FornĂ©s": "Fornes",
         # Standard accented / special character mappings & Creator names
-        # "Balám": "Balam",
-        # "Benoît": "Benoit",
-        # "Björn": "Björn",
-        # "Fernández": "Fernandez",
-        # "Kivelä": "Kivela",
-        # "Kudrański": "Kudranski",
-        # "López": "Lopez",
-        # "Martín": "Martin",
-        # "Ribić": "Ribic",
-        # "Sebastián": "Sebastian",
-        # "Šejić": "Sejic",
-        # "šEji■": "Sejic",
         # Punctuation & symbols
         "—": "&mdash;",
         "“": '"',

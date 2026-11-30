@@ -50,8 +50,6 @@ class Nexus(View):
                     clean_suffix = raw_suffix.replace("/", "").replace("\\", "")
 
                 request.session["file_suffix"] = clean_suffix
-                # logger.debug(f"[Nexus] File suffix configured as: '{clean_suffix}'")
-
                 # Store complete structured data frame into session for multi-sheet download & batch creation matching
                 request.session["lunar_data_frame"] = data_frame.to_json(orient="split")
                 request.session.modified = True

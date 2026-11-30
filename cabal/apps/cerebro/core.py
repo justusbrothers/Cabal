@@ -370,7 +370,6 @@ def generate_excel(request):
                 )
 
                 # --- Hide clutter columns on customer sheets ---
-                # ws_cust.column_dimensions['D'].hidden = True  # Publisher
                 ws_cust.column_dimensions["E"].hidden = True  # Lunar Code
                 ws_cust.column_dimensions["F"].hidden = True  # FOC Date
 
@@ -402,7 +401,6 @@ def generate_excel(request):
             )
 
             # --- Hide clutter columns on customer sheets ---
-            # ws_all_ipns.column_dimensions['D'].hidden = True  # Publisher
             ws_all_ipns.column_dimensions["E"].hidden = True  # Lunar Code
             ws_all_ipns.column_dimensions["F"].hidden = True  # FOC Date
             ws_all_ipns.column_dimensions["H"].hidden = True  # Customer Name

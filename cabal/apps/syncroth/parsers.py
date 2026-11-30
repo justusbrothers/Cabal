@@ -88,8 +88,6 @@ def build_whatnot_data_file(
     request=None,
     whatnot_listing_type="Auction",
 ):
-    # logger.info(f"[Syncroth:parsers:build_whatnot_data_file] items: {items}")
-
     custom_suffix = ""
 
     if request:
@@ -390,7 +388,6 @@ def build_whatnot_data_file(
             true_book_count = inferred_book_count
 
             # Gather images
-            # logger.info(f"[Syncroth:parsers:build_whatnot_data_file] part: {part}")
             imgs = get_part_images(part, "else", max_images=8)
             while len(imgs) < 8:
                 imgs.append("")
