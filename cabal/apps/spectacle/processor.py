@@ -21,35 +21,8 @@ from .services import (
 logger = logging.getLogger("Spectacle")
 
 
-def process_comic_issue_data(
-    full_anchor: dict,
-    all_issue_variants: list,
-    original_barcode: str,
-    standard_barcode: str,
-    is_trade: bool,
-) -> tuple[dict, list]:
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> full_anchor: %s", full_anchor
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> all_issue_variants: %s",
-        all_issue_variants,
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> original_barcode: %s",
-        original_barcode,
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> standard_barcode: %s",
-        standard_barcode,
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> is_trade: %s", is_trade
-    )
-
-    """
-    Processes raw issue and variant payloads into formatted comic data and variant lists.
-    """
+def _find_matching_variant(all_issue_variants: list, original_barcode: str):
+    """Find the variant whose UPC matches the scanned barcode, if any."""
     matched_variant = None
     for var in all_issue_variants:
         if var.get("upc") == original_barcode:
@@ -63,22 +36,14 @@ def process_comic_issue_data(
 
             break
 
-    series_dict = full_anchor.get("series", {})
-    series_name = clean_text(series_dict.get("name", "").strip())
-    volume = series_dict.get("volume")
-    issue_number = full_anchor.get("number", "?")
+    return matched_variant
 
-    raw_store_date = full_anchor.get("store_date")
-    store_date_str = str(raw_store_date) if raw_store_date else ""
 
-    publisher_dict = series_dict.get("publisher", {})
-    raw_publisher_name = clean_text_encoding(
-        publisher_dict.get("name", "Unknown Publisher")
-    )
-    normalized_name = normalize_publisher_name(raw_publisher_name)
-
+def _resolve_publisher_code(raw_publisher_name: str, original_barcode: str) -> str:
+    """Resolve a publisher code by name lookup, normalization, or UPC prefix."""
     pub_code = constants.PUBLISHER_CODES.get(raw_publisher_name, "UNK")
     if pub_code == "UNK":
+        normalized_name = normalize_publisher_name(raw_publisher_name)
         for known_name, code in constants.PUBLISHER_CODES.items():
             if normalized_name in normalize_publisher_name(known_name):
                 pub_code = code
@@ -104,49 +69,19 @@ def process_comic_issue_data(
 
                 break
 
-    category = constants.PUBLISHER_PART_CATEGORIES.get(pub_code, 1)
-    base_ipn_slug = shorten_series_name(series_name)
+    return pub_code
 
-    raw_desc = strip_html(full_anchor.get("desc") or full_anchor.get("description", ""))
-    clean_description = textwrap.shorten(raw_desc, width=250, placeholder="...")
 
-    if matched_variant:
-        raw_variant_name = clean_text_encoding(matched_variant.get("name", ""))
-        scanned_image = matched_variant.get("image") or str(
-            full_anchor.get("image", "")
-        )
-        scanned_metron_id = matched_variant.get("id") or full_anchor.get("id")
-        scanned_price = clean_price_string(
-            matched_variant.get("price") or full_anchor.get("price")
-        )
-    else:
-        raw_variant_name = clean_text_encoding(
-            full_anchor.get("variant") or full_anchor.get("cover") or ""
-        ).strip()
-        scanned_image = str(full_anchor.get("image", ""))
-        scanned_metron_id = full_anchor.get("id")
-        scanned_price = clean_price_string(full_anchor.get("price"))
-
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> scanned_image: %s",
-        scanned_image,
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> scanned_price: %s",
-        scanned_price,
-    )
-
-    scanned_v_char = extract_variant_char(raw_variant_name, upc=original_barcode)
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> scanned_v_char: %s",
-        scanned_v_char,
-    )
-
-    is_cover_a = not scanned_v_char
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> is_cover_a: %s", is_cover_a
-    )
-
+def _resolve_title_and_variant(
+    is_cover_a: bool,
+    is_trade: bool,
+    series_name: str,
+    issue_number,
+    volume,
+    raw_variant_name: str,
+    scanned_v_char: str,
+):
+    """Resolve the variant label and display title for the scanned issue."""
     if is_cover_a and not is_trade:
         logger.info("Spectacle.processor.process_comic_issue_data -> COVER A")
 
@@ -205,16 +140,29 @@ def process_comic_issue_data(
             display_title,
         )
 
-    scanned_ipn = build_ipn(
-        pub_code, base_ipn_slug, issue_number, volume, scanned_v_char, is_trade
-    )
-    logger.info(
-        "Spectacle.processor.process_comic_issue_data -> scanned_ipn: %s", scanned_ipn
-    )
+    return variant_label, series_name, issue_number, display_title
 
-    floated_price = safe_ceil_price(scanned_price)
 
-    comic_data = {
+def _build_comic_data(
+    display_title: str,
+    scanned_ipn: str,
+    series_name: str,
+    issue_number,
+    volume,
+    raw_publisher_name: str,
+    category,
+    pub_code: str,
+    variant_label,
+    clean_description: str,
+    scanned_metron_id,
+    scanned_image,
+    scanned_price: str,
+    floated_price: str,
+    store_date_str: str,
+    original_barcode: str,
+) -> dict:
+    """Assemble the formatted comic_data payload."""
+    return {
         "title": display_title,
         "ipn_proposed": scanned_ipn,
         "series": series_name,
@@ -242,6 +190,21 @@ def process_comic_issue_data(
         "upc": original_barcode,
     }
 
+
+def _build_cover_a_entry(
+    full_anchor: dict,
+    series_name: str,
+    issue_number,
+    pub_code: str,
+    base_ipn_slug: str,
+    volume,
+    is_trade: bool,
+    clean_description: str,
+    standard_barcode: str,
+    original_barcode: str,
+    matched_variant,
+) -> dict:
+    """Build the Cover A entry that always leads the variants list."""
     cover_a_price = clean_price_string(full_anchor.get("price"))
     cover_a_fl_price = safe_ceil_price(cover_a_price)
 
@@ -264,20 +227,39 @@ def process_comic_issue_data(
 
     cover_a_is_match = (original_barcode == standard_barcode) or (not matched_variant)
 
-    variants_list = [
-        {
-            "metron_id": cover_a_metron_id,
-            "variant": cover_a_label,
-            "display_name": cover_a_display,
-            "ipn_proposed": cover_a_ipn,
-            "image_url": str(full_anchor.get("image", "")),
-            "description": clean_description,
-            "upc": standard_barcode,
-            "price": cover_a_price,
-            "floated_price": cover_a_fl_price,
-            "is_scanned_match": cover_a_is_match,
-        }
-    ]
+    return {
+        "metron_id": cover_a_metron_id,
+        "variant": cover_a_label,
+        "display_name": cover_a_display,
+        "ipn_proposed": cover_a_ipn,
+        "image_url": str(full_anchor.get("image", "")),
+        "description": clean_description,
+        "upc": standard_barcode,
+        "price": cover_a_price,
+        "floated_price": cover_a_fl_price,
+        "is_scanned_match": cover_a_is_match,
+    }
+
+
+def _build_variants_list(
+    all_issue_variants: list,
+    standard_barcode: str,
+    original_barcode: str,
+    series_name: str,
+    issue_number,
+    pub_code: str,
+    base_ipn_slug: str,
+    volume,
+    is_trade: bool,
+    clean_description: str,
+    full_anchor: dict,
+    cover_a_entry: dict,
+) -> list:
+    """Append every non-Cover-A variant from the issue to the variants list."""
+    cover_a_metron_id = cover_a_entry["metron_id"]
+    cover_a_price = cover_a_entry["price"]
+
+    variants_list = [cover_a_entry]
 
     for idx, variant in enumerate(all_issue_variants, start=1):
         variant_upc = variant.get("upc", "")
@@ -320,5 +302,168 @@ def process_comic_issue_data(
                 "is_scanned_match": (variant_upc == original_barcode),
             }
         )
+
+    return variants_list
+
+
+def process_comic_issue_data(
+    full_anchor: dict,
+    all_issue_variants: list,
+    original_barcode: str,
+    standard_barcode: str,
+    is_trade: bool,
+) -> tuple[dict, list]:
+    """
+    Processes raw issue and variant payloads into formatted comic data and variant lists.
+    """
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> full_anchor: %s", full_anchor
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> all_issue_variants: %s",
+        all_issue_variants,
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> original_barcode: %s",
+        original_barcode,
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> standard_barcode: %s",
+        standard_barcode,
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> is_trade: %s", is_trade
+    )
+
+    matched_variant = _find_matching_variant(all_issue_variants, original_barcode)
+
+    series_dict = full_anchor.get("series", {})
+    series_name = clean_text(series_dict.get("name", "").strip())
+    volume = series_dict.get("volume")
+    issue_number = full_anchor.get("number", "?")
+
+    raw_store_date = full_anchor.get("store_date")
+    store_date_str = str(raw_store_date) if raw_store_date else ""
+
+    publisher_dict = series_dict.get("publisher", {})
+    raw_publisher_name = clean_text_encoding(
+        publisher_dict.get("name", "Unknown Publisher")
+    )
+    pub_code = _resolve_publisher_code(raw_publisher_name, original_barcode)
+
+    category = constants.PUBLISHER_PART_CATEGORIES.get(pub_code, 1)
+    base_ipn_slug = shorten_series_name(series_name)
+
+    raw_desc = strip_html(full_anchor.get("desc") or full_anchor.get("description", ""))
+    clean_description = textwrap.shorten(raw_desc, width=250, placeholder="...")
+
+    if matched_variant:
+        raw_variant_name = clean_text_encoding(matched_variant.get("name", ""))
+        scanned_image = matched_variant.get("image") or str(
+            full_anchor.get("image", "")
+        )
+        scanned_metron_id = matched_variant.get("id") or full_anchor.get("id")
+        scanned_price = clean_price_string(
+            matched_variant.get("price") or full_anchor.get("price")
+        )
+    else:
+        raw_variant_name = clean_text_encoding(
+            full_anchor.get("variant") or full_anchor.get("cover") or ""
+        ).strip()
+        scanned_image = str(full_anchor.get("image", ""))
+        scanned_metron_id = full_anchor.get("id")
+        scanned_price = clean_price_string(full_anchor.get("price"))
+
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> scanned_image: %s",
+        scanned_image,
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> scanned_price: %s",
+        scanned_price,
+    )
+
+    scanned_v_char = extract_variant_char(raw_variant_name, upc=original_barcode)
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> scanned_v_char: %s",
+        scanned_v_char,
+    )
+
+    is_cover_a = not scanned_v_char
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> is_cover_a: %s", is_cover_a
+    )
+
+    (
+        variant_label,
+        series_name,
+        issue_number,
+        display_title,
+    ) = _resolve_title_and_variant(
+        is_cover_a,
+        is_trade,
+        series_name,
+        issue_number,
+        volume,
+        raw_variant_name,
+        scanned_v_char,
+    )
+
+    scanned_ipn = build_ipn(
+        pub_code, base_ipn_slug, issue_number, volume, scanned_v_char, is_trade
+    )
+    logger.info(
+        "Spectacle.processor.process_comic_issue_data -> scanned_ipn: %s", scanned_ipn
+    )
+
+    floated_price = safe_ceil_price(scanned_price)
+
+    comic_data = _build_comic_data(
+        display_title,
+        scanned_ipn,
+        series_name,
+        issue_number,
+        volume,
+        raw_publisher_name,
+        category,
+        pub_code,
+        variant_label,
+        clean_description,
+        scanned_metron_id,
+        scanned_image,
+        scanned_price,
+        floated_price,
+        store_date_str,
+        original_barcode,
+    )
+
+    cover_a_entry = _build_cover_a_entry(
+        full_anchor,
+        series_name,
+        issue_number,
+        pub_code,
+        base_ipn_slug,
+        volume,
+        is_trade,
+        clean_description,
+        standard_barcode,
+        original_barcode,
+        matched_variant,
+    )
+
+    variants_list = _build_variants_list(
+        all_issue_variants,
+        standard_barcode,
+        original_barcode,
+        series_name,
+        issue_number,
+        pub_code,
+        base_ipn_slug,
+        volume,
+        is_trade,
+        clean_description,
+        full_anchor,
+        cover_a_entry,
+    )
 
     return comic_data, variants_list
