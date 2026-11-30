@@ -1,4 +1,4 @@
-# /plugins/Cabal/cabal/apps/cerebro.py
+# /plugins/Cabal/cabal/apps/cerebro/core.py
 
 import io
 import json
