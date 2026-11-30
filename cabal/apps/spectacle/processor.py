@@ -306,17 +306,19 @@ def process_comic_issue_data(
         v_price = variant.get("price") or cover_a_price
         v_fl_price = safe_ceil_price(v_price)
 
-        variants_list.append({
-            "metron_id": variant.get("id") or cover_a_metron_id,
-            "variant": v_label,
-            "display_name": v_display,
-            "ipn_proposed": v_ipn,
-            "image_url": variant.get("image") or str(full_anchor.get("image", "")),
-            "description": clean_description,
-            "upc": variant_upc,
-            "price": v_price,
-            "floated_price": v_fl_price,
-            "is_scanned_match": (variant_upc == original_barcode),
-        })
+        variants_list.append(
+            {
+                "metron_id": variant.get("id") or cover_a_metron_id,
+                "variant": v_label,
+                "display_name": v_display,
+                "ipn_proposed": v_ipn,
+                "image_url": variant.get("image") or str(full_anchor.get("image", "")),
+                "description": clean_description,
+                "upc": variant_upc,
+                "price": v_price,
+                "floated_price": v_fl_price,
+                "is_scanned_match": (variant_upc == original_barcode),
+            }
+        )
 
     return comic_data, variants_list

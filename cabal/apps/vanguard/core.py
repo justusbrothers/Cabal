@@ -1,33 +1,18 @@
 # /plugins/Cabal/cabal/apps/vanguard/core.py
 
-import logging
-from pathlib import Path
-
 from django.contrib import messages
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from cabal.logging_setup import setup_cabal_logger
 from cabal.utils import clean_text
 
 from .helpers import VanguardParser
 from .pdf import generate_pdf_response
 
-logger = logging.getLogger("Vanguard")
-logger.propagate = False
-
-
-if not logger.handlers:
-    # Save log file alongside your python files
-    log_file = Path(__file__).parent / "vanguard.log"
-    file_handler = logging.FileHandler(log_file)
-
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
+logger = setup_cabal_logger("Vanguard")
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")

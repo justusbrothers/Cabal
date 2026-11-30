@@ -5,28 +5,9 @@ import math
 import re
 import unicodedata
 
+from cabal.utils.text_sanitizer import strip_html  # noqa: F401
+
 logger = logging.getLogger("Spectacle")
-
-
-def strip_html(text: str) -> str:
-    """Convert HTML to clean text while preserving <p> and <br> formatting."""
-    if not text:
-        return ""
-
-    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"<.*?>", "", text, flags=re.DOTALL)
-    text = re.sub(r"&nbsp;", " ", text)
-    text = re.sub(r"&amp;", "&", text)
-    text = re.sub(r"&lt;", "<", text)
-    text = re.sub(r"&gt;", ">", text)
-    text = re.sub(r"&quot;", '"', text)
-    text = re.sub(r"&#39;", "'", text)
-    text = re.sub(r"&[a-zA-Z0-9#]+;", " ", text)
-    text = re.sub(r"\n\s*\n", "\n\n", text)
-    text = re.sub(r" +", " ", text)
-
-    return text.strip()
 
 
 def shorten_series_name(name, max_len=14):

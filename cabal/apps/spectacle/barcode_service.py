@@ -2,6 +2,8 @@
 
 import logging
 
+from cabal.utils.constants import BARCODE_VENDOR_SUFFIX
+
 logger = logging.getLogger("Spectacle")
 
 
@@ -18,7 +20,9 @@ def process_barcode(raw_barcode: str) -> tuple[str, str, str]:
     standard_barcode = original_barcode
 
     if len(original_barcode) >= 17:
-        standard_barcode = original_barcode[:-2] + "11"
+        standard_barcode = (
+            original_barcode[: -len(BARCODE_VENDOR_SUFFIX)] + BARCODE_VENDOR_SUFFIX
+        )
         logger.debug(
             "Spectacle: Normalized 17+ digit barcode to standard base UPC: %s",
             standard_barcode,

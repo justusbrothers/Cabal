@@ -96,3 +96,24 @@ def normalize_title_trailing_the(title: str) -> str:
     title = re.sub(r"\s+", " ", title)
 
     return title.strip()
+
+
+def strip_html(text: str) -> str:
+    """Convert HTML to clean text while preserving <p> and <br> formatting."""
+    if not text:
+        return ""
+
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"<.*?>", "", text, flags=re.DOTALL)
+    text = re.sub(r"&nbsp;", " ", text)
+    text = re.sub(r"&amp;", "&", text)
+    text = re.sub(r"&lt;", "<", text)
+    text = re.sub(r"&gt;", ">", text)
+    text = re.sub(r"&quot;", '"', text)
+    text = re.sub(r"&#39;", "'", text)
+    text = re.sub(r"&[a-zA-Z0-9#]+;", " ", text)
+    text = re.sub(r"\n\s*\n", "\n\n", text)
+    text = re.sub(r" +", " ", text)
+
+    return text.strip()

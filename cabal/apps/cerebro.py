@@ -17,6 +17,7 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from cabal.constants import CUSTOMER_CODE_MAP
 from cabal.utils import get_ipn_for_comic_title
+from cabal.utils.constants import DISCOUNT_RATE
 
 
 def create_excel_table(
@@ -96,7 +97,7 @@ def apply_fluffy_row_formatting(ws, start_row, max_row, max_col, price_col=None)
 @xframe_options_sameorigin
 def Cerebro(request):
     template_name = "cerebro/cerebro.html"
-    return render(request, template_name, context={})
+    return render(request, template_name, context={"discount_rate": DISCOUNT_RATE})
 
 
 @csrf_exempt
@@ -276,7 +277,7 @@ def generate_excel(request):
 
             if assigned_count > 0:
                 qty_formula = f"=SUM({loaded_table_name}[Qty])"
-                price_formula = f"=ROUND(SUM({loaded_table_name}[Price]) * 0.9, 2)"
+                price_formula = f"=ROUND(SUM({loaded_table_name}[Price]) * {1 - DISCOUNT_RATE}, 2)"
             else:
                 qty_formula = 0
                 price_formula = 0.0
@@ -326,7 +327,7 @@ def generate_excel(request):
                 t2_data_start_row = t2_header_row + 1
 
                 tbd_qty_formula = f"=SUM({tbd_table_name}[Qty])"
-                tbd_price_formula = f"=ROUND(SUM({tbd_table_name}[Price]) * 0.9, 2)"
+                tbd_price_formula = f"=ROUND(SUM({tbd_table_name}[Price]) * {1 - DISCOUNT_RATE}, 2)"
 
                 cust_tbd_rows.append({
                     "Qty": tbd_qty_formula,

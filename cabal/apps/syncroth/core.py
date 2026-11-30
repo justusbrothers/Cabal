@@ -4,10 +4,8 @@
 # It provides tools for tracking stock levels, processing subscriber pulls,
 # handling pack ratios, and exporting data to WhatNot, WooCommerce, and other systems.
 
-import logging
 import re
 from datetime import datetime
-from pathlib import Path
 
 from django.db.models import Count
 from django.http import HttpResponse, JsonResponse
@@ -29,23 +27,11 @@ from .parsers import (
     build_whatnot_data_file,
     build_woocommerce_data_file,
 )
+from cabal.logging_setup import setup_cabal_logger
+from cabal.utils.constants import INVENTREE_REPORT_TEMPLATE_ID
+from cabal.utils.inventree_compat import Parameter, ParameterTemplate
 
-try:
-    from common.models import Parameter, ParameterTemplate
-except ImportError:
-    from part.models import Parameter, ParameterTemplate
-
-logger = logging.getLogger("Syncroth")
-logger.propagate = False
-
-if not logger.handlers:
-    log_file = Path(__file__).parent / "syncroth.log"
-    file_handler = logging.FileHandler(log_file)
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
+logger = setup_cabal_logger("Syncroth")
 
 
 @method_decorator(xframe_options_sameorigin, name="dispatch")
@@ -395,7 +381,7 @@ class Syncroth(View):
                 ).values_list("part__IPN", flat=True)
             )
         except Exception as e:
-            logger.error(f"Error executing location lookup: {e}")
+            logger.error(f"Error executing location lookup: {e}", exc_info=True)
             return []
 
     def process_date_search(self, in_stock_date_param):
@@ -403,7 +389,8 @@ class Syncroth(View):
         try:
             self.mode = "date_search"
             date_params = Parameter.objects.filter(
-                template_id=68, data__icontains=in_stock_date_param
+                template_id=INVENTREE_REPORT_TEMPLATE_ID,
+                data__icontains=in_stock_date_param,
             )
             matching_part_ids = list(date_params.values_list("model_id", flat=True))
             return list(
@@ -412,7 +399,7 @@ class Syncroth(View):
                 )
             )
         except Exception as e:
-            logger.error(f"Error executing date-only search: {e}")
+            logger.error(f"Error executing date-only search: {e}", exc_info=True)
             return []
 
     def handle_packs_ratios(self, upper_ipn, clean_entry, pack_match, requested_packs):

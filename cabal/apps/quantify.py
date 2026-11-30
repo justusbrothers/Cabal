@@ -139,7 +139,7 @@ class Quantify(View):
             context["is_dry_run_result"] = is_dry_run
 
         except Exception as e:
-            logger.error(f"❌ [Quantify Error]: {e}")
+            logger.error(f"❌ [Quantify Error]: {e}", exc_info=True)
             messages.error(request, f"Failed to process CSV: {e}")
 
         return render(request, self.template_name, context)

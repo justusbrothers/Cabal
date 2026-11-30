@@ -78,7 +78,7 @@ def process_csv_file(csv_file):
         ]
 
         if report_meta_cols:
-            logger.info(
+            logger.debug(
                 f"[Nexus CSV Parser] Detected re-uploaded report/errored CSV containing columns: {report_meta_cols}. Stripping metadata for re-processing."
             )
     except Exception:
@@ -200,7 +200,10 @@ def process_csv_file(csv_file):
         if col in df.columns:
             df[col] = df[col].astype(str).apply(clean_text)
 
-    logger.debug(f"[Nexus CSV Parser] col in text_cols = {df}")
+    logger.debug(
+        f"[Nexus CSV Parser] Cleaned text columns: "
+        f"{[c for c in text_cols if c in df.columns]}"
+    )
 
     auto_suffix = ""
     if is_penguin:
@@ -225,7 +228,7 @@ def process_csv_file(csv_file):
         # grouped["Retail"] = ""
         # grouped["Discounted Price"] = ""
 
-        logger.debug(f"[Nexus CSV Parser] Penguin Grouped Cols: {grouped}")
+        logger.debug(f"[Nexus CSV Parser] Penguin grouped: {len(grouped)} rows")
 
     else:
         # Traditional Lunar / Re-uploaded Report Management Branch

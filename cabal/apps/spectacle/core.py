@@ -1,12 +1,13 @@
 # /plugins/cabal/apps/spectacle/core.py
 
 import logging
-from pathlib import Path
 
 from django.core.cache import cache
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from cabal.logging_setup import setup_cabal_logger
 
 from .barcode_service import process_barcode
 from .comicvine_service import fetch_comicvine_variants
@@ -20,21 +21,9 @@ try:
 except ImportError:
     MokkariRateLimitError = None
 
-logger = logging.getLogger("Spectacle")
-logger.propagate = False
+logger = setup_cabal_logger("Spectacle")
 
-
-if not logger.handlers:
-    log_file = Path(__file__).parent / "spectacle.log"
-    file_handler = logging.FileHandler(log_file)
-
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"
-    )
-    file_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
-
-# Route Mokkari HTTP request logs into spectacle.log
+# Route Mokkari HTTP request logs into Spectacle.log
 for lib_logger_name in ("mokkari", "httpx", "httpcore"):
     lib_logger = logging.getLogger(lib_logger_name)
     lib_logger.setLevel(logging.DEBUG)

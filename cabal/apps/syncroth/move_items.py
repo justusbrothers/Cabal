@@ -7,7 +7,6 @@ from rest_framework.views import APIView
 from stock.models import StockItem, StockLocation
 
 logger = logging.getLogger("Syncroth")
-logger.propagate = False
 
 
 class MoveStockItems(APIView):
@@ -63,4 +62,5 @@ class MoveStockItems(APIView):
                 status=400,
             )
         except Exception as e:
+            logger.error(f"Error in move_items: {e}", exc_info=True)
             return Response({"status": "error", "message": str(e)}, status=400)

@@ -1,6 +1,8 @@
 # /plugins/Cabal/cabal/apps/nexus/attach_image.py
 
 
+import logging
+
 import requests
 from django.core.files.base import ContentFile
 from django.http import JsonResponse
@@ -8,7 +10,7 @@ from part.models import Part
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
-# logger = logging.getLogger("inventree")
+logger = logging.getLogger("inventree")
 
 
 class AttachPartImage(APIView):
@@ -54,6 +56,10 @@ class AttachPartImage(APIView):
                 {"success": False, "error": f"Part PK #{part_id} not found"}, status=404
             )
         except Exception as e:
+            logger.error(
+                f"[Nexus] Failed to attach image to part {part_id}: {e}",
+                exc_info=True,
+            )
             return JsonResponse({"success": False, "error": str(e)}, status=500)
 
         return JsonResponse({

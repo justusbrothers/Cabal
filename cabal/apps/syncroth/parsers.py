@@ -9,6 +9,7 @@ from cabal.utils import (
     clean_text,
     normalize_title_trailing_the,
 )
+from cabal.utils.constants import DISCOUNT_RATE
 
 from .helpers import (
     clean_description_text,
@@ -311,7 +312,7 @@ def build_whatnot_data_file(
                             pass
 
             if getattr(part, "_pack_type", "") == "Subscriber Pull Bundle":
-                price = round(price * 0.9, 2)
+                price = round(price * (1 - DISCOUNT_RATE), 2)
 
             upper_ipn = part_ipn_str.upper()
             is_explicit_5pack = (

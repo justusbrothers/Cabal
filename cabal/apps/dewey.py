@@ -63,7 +63,8 @@ class Dewey(View):
                     except Exception as param_err:
                         logger.warning(
                             f"[Dewey] Could not fetch parameters for part "
-                            f"{part.pk}: {param_err}"
+                            f"{part.pk}: {param_err}",
+                            exc_info=True,
                         )
 
                     stock_qty = 0
@@ -73,7 +74,8 @@ class Dewey(View):
                     except Exception as stock_err:
                         logger.warning(
                             f"[Dewey] Could not fetch stock quantity for part "
-                            f"{part.pk}: {stock_err}"
+                            f"{part.pk}: {stock_err}",
+                            exc_info=True,
                         )
 
                     results.append({

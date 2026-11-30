@@ -1,3 +1,3 @@
 # cabal/apps/syncroth/utils.py
 
-DOMAIN = "https://inventree.justusbrothers.shop"
+from cabal.utils.constants import DOMAIN  # noqa: F401

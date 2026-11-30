@@ -729,8 +729,10 @@ document.getElementById('btnPdf').addEventListener('click', async () => {
       y += 10;
     });
 
-    // Calculate discounted total
-    const discountedTotalPrice = rawTotalPrice * 0.9;
+    // Calculate discounted total (rate rendered from DISCOUNT_RATE in cerebro.py)
+    const rateEl = document.querySelector("[data-discount-rate]");
+    const discountRate = parseFloat(rateEl?.dataset?.discountRate) || 0.1;
+    const discountedTotalPrice = rawTotalPrice * (1 - discountRate);
 
     // Check if we need a new page for the total footer
     if (y > 265) {

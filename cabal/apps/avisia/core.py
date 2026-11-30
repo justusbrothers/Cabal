@@ -2,6 +2,7 @@
 
 import io
 import json
+import logging
 import threading
 
 import pandas as pd
@@ -14,6 +15,9 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_http_methods
+
+
+logger = logging.getLogger("Avisia")
 
 
 _tables_ensured = False
@@ -120,6 +124,7 @@ def upload_customers(request):
             "message": "Data saved directly to PostgreSQL!",
         })
     except Exception as e:
+        logger.error(f"Avisia upload_customers failed: {e}", exc_info=True)
         return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
 
@@ -212,4 +217,5 @@ class Avisia(View):
             return response
 
         except Exception as e:
+            logger.error(f"Avisia report export failed: {e}", exc_info=True)
             return JsonResponse({"error": str(e)}, status=400)

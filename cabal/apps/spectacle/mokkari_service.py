@@ -6,8 +6,6 @@ import tempfile
 import time
 from pathlib import Path
 
-import requests
-
 from .services import clean_price_string, get_val
 
 logger = logging.getLogger("Spectacle")
@@ -61,7 +59,7 @@ def fetch_issue_via_mokkari(
     api.timeout = 10
 
     is_isbn = str(target_upc).startswith(("978", "979"))
-    query_param = {"upc": target_upc, "page": 1}
+    query_param = {"upc": target_upc}
 
     logger.info(
         "Spectacle: MokkariService: Executing issues_list query with params: %s (is_isbn: %s)",
@@ -70,29 +68,14 @@ def fetch_issue_via_mokkari(
     )
 
     start_time = time.time()
-    issues = []
     try:
-        # issues = api.issues_list(query_param)
-
-        resp = requests.get(
-            "https://metron.cloud/api/issue/",
-            params=query_param,
-            auth=(user, password),
-            headers={"User-Agent": "Spectacle/1.0"},
-            timeout=15,
-        )
-        if resp.status_code == 429:
-            raise RuntimeError("Metron rate limit exceeded (429)")
-        resp.raise_for_status()
-        payload = resp.json()
-        issues = payload.get("results", []) if isinstance(payload, dict) else []
+        issues = api.issues_list(query_param)
         elapsed = time.time() - start_time
 
         logger.info(
-            "Spectacle: MokkariService: Single-page query completed in %.2f seconds. Returned %s results (total count: %s).",
+            "Spectacle: MokkariService: issues_list query completed in %.2f seconds. Returned %s results.",
             elapsed,
             len(issues),
-            payload.get("count") if isinstance(payload, dict) else "N/A",
         )
     except Exception as query_err:
         elapsed = time.time() - start_time

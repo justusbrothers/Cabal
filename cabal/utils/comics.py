@@ -6,13 +6,8 @@ import re
 from django.db.models import Q
 from part.models import Part
 
-try:
-    from common.models import Parameter
-except ImportError:
-    try:
-        from part.models import Parameter
-    except ImportError:
-        Parameter = None
+from .inventree_compat import Parameter
+from .listings import get_listing_price as _get_listing_price
 
 logger = logging.getLogger("inventree")
 
@@ -38,25 +33,7 @@ def get_listing_price(part, override_param_names=None):
     Retrieves the listing / sale price for a part using InvenTree's native
     get_price() method or dictionary fallbacks.
     """
-    native_price = None
-
-    if hasattr(part, "get_price") and callable(part.get_price):
-        native_price = part.get_price(1)
-    elif isinstance(part, dict):
-        native_price = (
-            part.get("sale_price") or part.get("price") or part.get("pricing_min")
-        )
-
-    if native_price is not None and str(native_price).strip() != "":
-        try:
-            clean_price = str(native_price).replace("$", "").replace(",", "").strip()
-            price_float = float(clean_price)
-            if price_float > 0:
-                return price_float
-        except (ValueError, TypeError):
-            pass
-
-    return 0.00
+    return _get_listing_price(part, override_param_names) or 0.00
 
 
 def lookup_ipns_by_comic_names(comic_names: list[str]) -> list[dict]:
@@ -162,13 +139,15 @@ def lookup_ipns_by_comic_names(comic_names: list[str]) -> list[dict]:
 
             sale_price = get_listing_price(part)
 
-            results.append({
-                "id": part.pk,
-                "name": part.name,
-                "ipn": resolved_ipn,
-                "description": getattr(part, "description", ""),
-                "sale_price": sale_price,
-            })
+            results.append(
+                {
+                    "id": part.pk,
+                    "name": part.name,
+                    "ipn": resolved_ipn,
+                    "description": getattr(part, "description", ""),
+                    "sale_price": sale_price,
+                }
+            )
             matched_for_this_name += 1
 
         if matched_for_this_name == 0:

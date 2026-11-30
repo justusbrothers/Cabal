@@ -18,13 +18,13 @@ from reportlab.platypus import (
 )
 
 from cabal.utils import clean_text
+from cabal.utils.constants import DISCOUNT_RATE
 
 from .flowables import PrintableCheckbox
 from .helpers import VanguardParser
 from .styles import body_style, h1_style, h2_style, h3_style, sub_hdr_style
 
 logger = logging.getLogger("Vanguard")
-logger.propagate = False
 
 
 def generate_pdf_response(items, sub_pulls_raw):
@@ -171,7 +171,7 @@ def generate_pdf_response(items, sub_pulls_raw):
     grand_total = sub_totals_data["grand_total"]
     # logger.info(f"🔍 [Vanguard] grand_total: {grand_total}")
 
-    discounted_grand_total = grand_total * 0.90
+    discounted_grand_total = grand_total * (1 - DISCOUNT_RATE)
     # logger.info(f"🔍 [Vanguard] discounted_grand_total: {discounted_grand_total}")
 
     if grouped_sub_pulls:
@@ -185,7 +185,7 @@ def generate_pdf_response(items, sub_pulls_raw):
 
         for customer_name, book_items in grouped_sub_pulls.items():
             cust_total = customer_totals.get(customer_name, 0.0)
-            discounted_total = cust_total * 0.90
+            discounted_total = cust_total * (1 - DISCOUNT_RATE)
 
             sub_block = [
                 Paragraph(

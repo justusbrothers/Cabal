@@ -9,18 +9,10 @@ from datetime import date, datetime
 from django.db.models import Q, Sum
 from part.models import Part
 
+from cabal.utils.constants import INVENTREE_REPORT_TEMPLATE_ID
+from cabal.utils.inventree_compat import Parameter
+
 logger = logging.getLogger("Vanguard")
-logger.propagate = False
-
-
-try:
-    from common.models import Parameter, ParameterTemplate
-except ImportError:
-    try:
-        from part.models import Parameter, ParameterTemplate
-    except ImportError:
-        Parameter = None
-        ParameterTemplate = None
 
 try:
     from part.models import Part
@@ -320,9 +312,10 @@ class VanguardParser:
         if not clean_date or Parameter is None or Part is None:
             return []
 
-        # Find matching parameters for template_id 68
+        # Find matching parameters for the customer pricing report template
         date_params = Parameter.objects.filter(
-            template_id=68, data__icontains=clean_date
+            template_id=INVENTREE_REPORT_TEMPLATE_ID,
+            data__icontains=clean_date,
         )
 
         # Extract the related Part Primary Keys via model_id
