@@ -11,13 +11,14 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
-# Same forbidden characters openpyxl's private INVALID_TITLE_REGEX uses for sheet titles
-INVALID_TITLE_REGEX = re.compile(r"[\\*?:/\[\]]")
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from cabal.constants import CUSTOMER_CODE_MAP
 from cabal.utils import get_ipn_for_comic_title
 from cabal.utils.constants import DISCOUNT_RATE
+
+# Same forbidden characters openpyxl's private INVALID_TITLE_REGEX uses for sheet titles
+INVALID_TITLE_REGEX = re.compile(r"[\\*?:/\[\]]")
 
 
 def create_excel_table(

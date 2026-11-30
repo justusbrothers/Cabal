@@ -17,6 +17,10 @@ from part.models import Part
 from rest_framework.permissions import IsAuthenticated
 from stock.models import StockItem, StockLocation
 
+from cabal.logging_setup import setup_cabal_logger
+from cabal.utils.constants import INVENTREE_REPORT_TEMPLATE_ID
+from cabal.utils.inventree_compat import Parameter, ParameterTemplate
+
 from .helpers import (
     get_actual_quantity,
     parse_pull_line_consumption,
@@ -27,9 +31,6 @@ from .parsers import (
     build_whatnot_data_file,
     build_woocommerce_data_file,
 )
-from cabal.logging_setup import setup_cabal_logger
-from cabal.utils.constants import INVENTREE_REPORT_TEMPLATE_ID
-from cabal.utils.inventree_compat import Parameter, ParameterTemplate
 
 logger = setup_cabal_logger("Syncroth")
 
@@ -99,8 +100,8 @@ class Syncroth(View):
         if extra_ipns:
             combined_extra = "\n".join(extra_ipns)
             return (
-                f"{params['ipn_list']}\n{combined_extra}".strip() 
-                if params["ipn_list"] 
+                f"{params['ipn_list']}\n{combined_extra}".strip()
+                if params["ipn_list"]
                 else combined_extra
             )
 
@@ -160,10 +161,10 @@ class Syncroth(View):
         """Main entry point for processing requests."""
         # Parse input parameters
         params = self.parse_input_parameters(source)
-        
+
         # Build combined IPN list
         ipn_list = self.build_combined_ipn_list(params)
-        
+
         # Save the unified list into session
         if ipn_list:
             request.session["active_ipn_list"] = ipn_list
@@ -221,7 +222,7 @@ class Syncroth(View):
                             if existing_ipn == clean_ipn:
                                 ipn_added_for_subscriber = True
                                 break
-                        
+
                         if not ipn_added_for_subscriber:
                             # Add the IPN once to the list (we'll handle quantity deduction properly later)
                             subscriber_pulls[sub_name].append(clean_ipn)
@@ -235,10 +236,10 @@ class Syncroth(View):
             requested_packs = int(qty_match.group(1)) if qty_match else 1
             clean_entry = re.sub(r"[xX\*]\d+$", "", original_ipn).strip()
             upper_ipn = clean_entry.upper()
-            
+
             # Check if this is a pack first (but only after checking for regular issues)
             pack_match = re.search(r"PACK", upper_ipn)
-            
+
             if pack_match:
                 logger.info(f"[Syncroth:process_ipn_list] Processing pack - upper_ipn: {upper_ipn}, clean_entry: {clean_entry}")
                 pack_items, updated_consumption = self.handle_packs_ratios(
@@ -438,7 +439,7 @@ class Syncroth(View):
 
         if issues_per_pack == 5 and not cover_letters:
             cover_letters = "A"
-            logger.info(f"[Syncroth:handle_packs_ratios] Setting cover_letters to 'A' due to 5 issues")
+            logger.info("[Syncroth:handle_packs_ratios] Setting cover_letters to 'A' due to 5 issues")
 
         if has_explicit_num:
             clean_pack_ipn = f"{base_ipn}-{issues_per_pack}PACK{cover_letters}"

@@ -15,9 +15,9 @@ class PublisherEntry(TypedDict):
 
 CUSTOMER_CODE_MAP: dict[str, str] = {
     # "OG-01": "Arik",
-    # "OG-03": "J3rm", 
+    # "OG-03": "J3rm",
     # etc.
-    
+
     # Updated to remove hyphens:
     "OG01": "Arik",
     "OG03": "J3rm",
