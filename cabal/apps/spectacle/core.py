@@ -86,7 +86,6 @@ class Spectacle(APIView):
                     standard_barcode,
                 )
 
-            cache_key = f"base_issue_data_{standard_barcode}"
             miss_cache_key = f"base_issue_miss_{standard_barcode}"
             inflight_key = f"base_issue_inflight_{standard_barcode}"
 
@@ -101,185 +100,158 @@ class Spectacle(APIView):
                     status=404,
                 )
 
-            # cached_data = cache.get(cache_key)
-            cached_data = []
-
             full_anchor = None
             all_issue_variants = []
             issue_id = None
 
-            if cached_data:
-                logger.info(
-                    "Spectacle: Cache HIT for base UPC/ISBN %s", standard_barcode
+            if not cache.add(inflight_key, True, timeout=20):
+                logger.warning(
+                    "Spectacle: Lookup already in progress for %s, rejecting duplicate request",
+                    standard_barcode,
                 )
 
-                full_anchor = cached_data.get("full_anchor")
-                all_issue_variants = cached_data.get("variants", [])
-                issue_id = full_anchor.get("id") if full_anchor else None
-            else:
-                if not cache.add(inflight_key, True, timeout=20):
-                    logger.warning(
-                        "Spectacle: Lookup already in progress for %s, rejecting duplicate request",
-                        standard_barcode,
-                    )
+                return Response(
+                    {
+                        "success": False,
+                        "message": "Lookup already in progress for this barcode. Please wait a moment.",
+                    },
+                    status=429,
+                )
 
-                    return Response(
-                        {
-                            "success": False,
-                            "message": "Lookup already in progress for this barcode. Please wait a moment.",
-                        },
-                        status=429,
-                    )
+            try:
+                logger.info(
+                    "Spectacle: Cache MISS for base UPC/ISBN %s, fetching from Metron",
+                    standard_barcode,
+                )
 
-                try:
+                # --- 1. CHECK FOR TRADE PAPERBACK PREFIX (978 / 979) ---
+                if digits_only.startswith(("978", "979")):
                     logger.info(
-                        "Spectacle: Cache MISS for base UPC/ISBN %s, fetching from Metron",
-                        standard_barcode,
+                        "Spectacle: Detected Trade Paperback ISBN prefix (978/979) for barcode %s, querying Google Books",
+                        digits_only,
                     )
 
-                    # --- 1. CHECK FOR TRADE PAPERBACK PREFIX (978 / 979) ---
-                    if digits_only.startswith(("978", "979")):
-                        logger.info(
-                            "Spectacle: Detected Trade Paperback ISBN prefix (978/979) for barcode %s, querying Google Books",
-                            digits_only,
-                        )
+                    full_anchor, all_issue_variants, issue_id = (
+                        fetch_issue_via_google_books(target_upc)
+                    )
 
+                # --- 2. FALLBACK / STANDARD PERIODICAL COMIC LOOKUPS ---
+                elif MOKKARI_AVAILABLE:
+                    try:
                         full_anchor, all_issue_variants, issue_id = (
-                            fetch_issue_via_google_books(target_upc)
+                            fetch_issue_via_mokkari(target_upc, original_barcode)
                         )
 
-                    # --- 2. FALLBACK / STANDARD PERIODICAL COMIC LOOKUPS ---
-                    elif MOKKARI_AVAILABLE:
-                        try:
-                            full_anchor, all_issue_variants, issue_id = (
-                                fetch_issue_via_mokkari(target_upc, original_barcode)
-                            )
-
-                        except Exception as mk_err:
-                            # Stop immediately on rate limit — do NOT fall back to direct REST
-                            if (
-                                MokkariRateLimitError
-                                and isinstance(mk_err, MokkariRateLimitError)
-                            ) or "rate limit" in str(mk_err).lower():
-                                logger.warning(
-                                    "Spectacle: Metron rate limit hit for %s: %s",
-                                    target_upc,
-                                    mk_err,
-                                )
-                                return Response(
-                                    {
-                                        "success": False,
-                                        "message": "Metron rate limit reached (20 req/min). Wait a moment and retry.",
-                                    },
-                                    status=429,
-                                )
-
-                            logger.exception(
-                                "Mokkari lookup failed, falling back to direct REST: %s",
+                    except Exception as mk_err:
+                        # Stop immediately on rate limit — do NOT fall back to direct REST
+                        if (
+                            MokkariRateLimitError
+                            and isinstance(mk_err, MokkariRateLimitError)
+                        ) or "rate limit" in str(mk_err).lower():
+                            logger.warning(
+                                "Spectacle: Metron rate limit hit for %s: %s",
+                                target_upc,
                                 mk_err,
-                            )
-                            issue_id = None
-                            full_anchor = None
-                            all_issue_variants = []
-
-                    else:
-                        # Only use direct REST when Mokkari is not installed
-                        try:
-                            full_anchor, all_issue_variants, issue_id = (
-                                fetch_issue_via_direct_rest(target_upc)
-                            )
-
-                        except ValueError:
-                            logger.error(
-                                "Spectacle: Environment variables METRON_USER or METRON_PASS are missing!"
                             )
                             return Response(
                                 {
                                     "success": False,
-                                    "message": "Metron credentials missing",
+                                    "message": "Metron rate limit reached (20 req/min). Wait a moment and retry.",
                                 },
-                                status=500,
+                                status=429,
                             )
 
-                    # --- 3. ENRICH MISSING ART OR METADATA VIA COMIC VINE (PERIODICALS ONLY) ---
-                    scanned_digits = "".join(
-                        c
-                        for c in str(original_barcode or standard_barcode)
-                        if c.isdigit()
-                    )
-                    known_upcs = {
-                        "".join(c for c in str(v.get("upc") or "") if c.isdigit())
-                        for v in all_issue_variants
-                        if v.get("upc")
-                    }
-
-                    missing_scanned_cover = (
-                        bool(scanned_digits) and scanned_digits not in known_upcs
-                    )
-                    missing_variant_fields = not all_issue_variants or any(
-                        not v.get("image")
-                        or "no-cover" in str(v.get("image")).lower()
-                        or not v.get("name")
-                        or not v.get("upc")
-                        for v in all_issue_variants
-                    )
-                    missing_anchor_fields = bool(
-                        full_anchor
-                        and (
-                            not full_anchor.get("image") or not full_anchor.get("desc")
+                        logger.exception(
+                            "Mokkari lookup failed, falling back to direct REST: %s",
+                            mk_err,
                         )
-                    )
+                        issue_id = None
+                        full_anchor = None
+                        all_issue_variants = []
 
-                    if (
-                        full_anchor
-                        and not is_trade
-                        and (
-                            missing_scanned_cover
-                            or missing_variant_fields
-                            or missing_anchor_fields
-                        )
-                    ):
-                        logger.info(
-                            "Spectacle: Fetching ComicVine Variant Enhancements (missing_scanned=%s, missing_fields=%s, missing_anchor=%s)",
-                            missing_scanned_cover,
-                            missing_variant_fields,
-                            missing_anchor_fields,
+                else:
+                    # Only use direct REST when Mokkari is not installed
+                    try:
+                        full_anchor, all_issue_variants, issue_id = (
+                            fetch_issue_via_direct_rest(target_upc)
                         )
 
-                        all_issue_variants = fetch_comicvine_variants(
-                            full_anchor, all_issue_variants, standard_barcode, is_trade
+                    except ValueError:
+                        logger.error(
+                            "Spectacle: Environment variables METRON_USER or METRON_PASS are missing!"
                         )
-
-                        logger.info(
-                            "Spectacle: Fetched ComicVine Variant Enhancements -> count: %d",
-                            len(all_issue_variants),
-                        )
-
-                    if full_anchor:
-                        cache.set(
-                            cache_key,
+                        return Response(
                             {
-                                "full_anchor": full_anchor,
-                                "variants": all_issue_variants,
+                                "success": False,
+                                "message": "Metron credentials missing",
                             },
-                            timeout=3600,
+                            status=500,
                         )
 
-                        logger.info(
-                            "Spectacle: Successfully cached issue data for %s (ID: %s)",
-                            standard_barcode,
-                            issue_id,
-                        )
-                    else:
-                        # Prevent rapid retry loops on missing barcodes
-                        cache.set(miss_cache_key, True, timeout=60)
+                # --- 3. ENRICH MISSING ART OR METADATA VIA COMIC VINE (PERIODICALS ONLY) ---
+                scanned_digits = "".join(
+                    c
+                    for c in str(original_barcode or standard_barcode)
+                    if c.isdigit()
+                )
+                known_upcs = {
+                    "".join(c for c in str(v.get("upc") or "") if c.isdigit())
+                    for v in all_issue_variants
+                    if v.get("upc")
+                }
 
-                        logger.warning(
-                            "Spectacle: Set negative cache (miss) for %s for 60 seconds",
-                            standard_barcode,
-                        )
-                finally:
-                    cache.delete(inflight_key)
+                missing_scanned_cover = (
+                    bool(scanned_digits) and scanned_digits not in known_upcs
+                )
+                missing_variant_fields = not all_issue_variants or any(
+                    not v.get("image")
+                    or "no-cover" in str(v.get("image")).lower()
+                    or not v.get("name")
+                    or not v.get("upc")
+                    for v in all_issue_variants
+                )
+                missing_anchor_fields = bool(
+                    full_anchor
+                    and (
+                        not full_anchor.get("image") or not full_anchor.get("desc")
+                    )
+                )
+
+                if (
+                    full_anchor
+                    and not is_trade
+                    and (
+                        missing_scanned_cover
+                        or missing_variant_fields
+                        or missing_anchor_fields
+                    )
+                ):
+                    logger.info(
+                        "Spectacle: Fetching ComicVine Variant Enhancements (missing_scanned=%s, missing_fields=%s, missing_anchor=%s)",
+                        missing_scanned_cover,
+                        missing_variant_fields,
+                        missing_anchor_fields,
+                    )
+
+                    all_issue_variants = fetch_comicvine_variants(
+                        full_anchor, all_issue_variants, standard_barcode, is_trade
+                    )
+
+                    logger.info(
+                        "Spectacle: Fetched ComicVine Variant Enhancements -> count: %d",
+                        len(all_issue_variants),
+                    )
+
+                if not full_anchor:
+                    # Prevent rapid retry loops on missing barcodes
+                    cache.set(miss_cache_key, True, timeout=60)
+
+                    logger.warning(
+                        "Spectacle: Set negative cache (miss) for %s for 60 seconds",
+                        standard_barcode,
+                    )
+            finally:
+                cache.delete(inflight_key)
 
             if not issue_id or not full_anchor:
                 logger.warning(
