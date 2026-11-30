@@ -1,12 +1,10 @@
 # /plugins/cabal/apps/spectacle/comicvine_service.py
 
-import json
 import logging
 import os
 import re
-import urllib.parse
-import urllib.request
 
+import requests
 from django.core.cache import cache
 
 logger = logging.getLogger("Spectacle")
@@ -60,12 +58,14 @@ def _strip_html(raw_html: str) -> str:
 
 
 def _cv_get_json(endpoint: str, params: dict) -> dict:
-    query_string = urllib.parse.urlencode(params)
-    url = f"{COMICVINE_BASE_URL}/{endpoint}/?{query_string}"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-
-    with urllib.request.urlopen(request, timeout=10.0) as response:
-        return json.loads(response.read().decode("utf-8"))
+    url = f"{COMICVINE_BASE_URL}/{endpoint}/"
+    response = requests.get(
+        url,
+        params=params,
+        headers={"User-Agent": USER_AGENT},
+        timeout=10,
+    )
+    return response.json()
 
 
 def _select_volume(results: list, series_name: str, target_year: str) -> dict | None:

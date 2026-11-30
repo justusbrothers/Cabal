@@ -2,8 +2,8 @@
 
 import io
 import re
-import urllib.request
 
+import requests
 from django.http import HttpResponse
 from django.views.generic import View
 from reportlab.lib import colors
@@ -165,15 +165,14 @@ class WeeklyReportPDFView(View):
 
         try:
             if str(img_source).startswith("http"):
-                req = urllib.request.Request(
-                    img_source, headers={"User-Agent": "Mozilla/5.0"}
+                response = requests.get(
+                    img_source, headers={"User-Agent": "Mozilla/5.0"}, timeout=10
                 )
-                with urllib.request.urlopen(req, timeout=1.5) as response:
-                    img_data = io.BytesIO(response.read())
+                img_data = io.BytesIO(response.content)
                 return RLImage(img_data, width=width, height=height)
             else:
                 return RLImage(img_source, width=width, height=height)
-        except (TimeoutError, urllib.error.URLError, urllib.error.HTTPError, Exception):
+        except Exception:
             return ""
 
     def get(self, request, *args, **kwargs):
