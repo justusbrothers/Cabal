@@ -5,12 +5,12 @@ import io
 import logging
 
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.generic import View
 from part.models import Part
-from rest_framework.permissions import IsAuthenticated
 from stock.models import StockItem
 
 logger = logging.getLogger("inventree")
@@ -21,10 +21,9 @@ with dry-run preview support.
 """
 
 
+@method_decorator(staff_member_required, name="dispatch")
 @method_decorator(xframe_options_sameorigin, name="dispatch")
 class Quantify(View):
-    permission_classes = [IsAuthenticated]
-
     template_name = "quantify/quantify.html"
 
     def get(self, request):
@@ -86,6 +85,10 @@ class Quantify(View):
                 except Part.DoesNotExist:
                     errors.append(f"Part with IPN '{ipn}' not found.")
                     continue
+                except Part.MultipleObjectsReturned:
+                    part = Part.objects.filter(IPN=ipn).first()
+                    if part is None:
+                        continue
 
                 stock_item = StockItem.objects.filter(part=part).first()
 

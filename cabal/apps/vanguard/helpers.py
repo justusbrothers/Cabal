@@ -399,8 +399,7 @@ class VanguardParser:
                         letter = (match.group(2) or "A").upper()
                         sub_counts[(base, letter)] += 1
 
-        print("--- [VANGUARD DEBUG] ---")
-        print(f"Normalized sub_counts: {dict(sub_counts)}")
+        logger.debug("Vanguard: Normalized sub_counts: %s", dict(sub_counts))
 
         # Track appearance order of base prefixes
         base_prefix_order = []
@@ -457,8 +456,14 @@ class VanguardParser:
             subtraction_amt = sub_counts.get((base_ipn, variant_letter), 0)
             adjusted_qty = max(0, actual_qty - subtraction_amt)
 
-            print(
-                f"Part: {clean_ipn} (Base: {base_ipn}, Cover: {variant_letter}) | DB Qty: {actual_qty} | Subtracted: {subtraction_amt} | Adjusted Qty: {adjusted_qty}"
+            logger.debug(
+                "Part: %s (Base: %s, Cover: %s) | DB Qty: %s | Subtracted: %s | Adjusted Qty: %s",
+                clean_ipn,
+                base_ipn,
+                variant_letter,
+                actual_qty,
+                subtraction_amt,
+                adjusted_qty,
             )
 
             variant_stock_map[clean_ipn] = adjusted_qty

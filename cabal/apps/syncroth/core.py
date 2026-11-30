@@ -1,3 +1,9 @@
+# Syncroth - Comic Inventory Management System
+# This module handles the core functionality for managing comic inventories,
+# processing IPN lists, and generating various export formats for different platforms.
+# It provides tools for tracking stock levels, processing subscriber pulls,
+# handling pack ratios, and exporting data to WhatNot, WooCommerce, and other systems.
+
 import logging
 import re
 from datetime import datetime
@@ -237,15 +243,16 @@ class Syncroth(View):
             else:
                 ipn_lines.append(line)
 
-        # Process Packs and Standard IPNs
+        # Process regular IPNs first (most common case)
         for original_ipn in ipn_lines:
             qty_match = re.search(r"[xX\*](\d+)$", original_ipn)
             requested_packs = int(qty_match.group(1)) if qty_match else 1
             clean_entry = re.sub(r"[xX\*]\d+$", "", original_ipn).strip()
             upper_ipn = clean_entry.upper()
+            
+            # Check if this is a pack first (but only after checking for regular issues)
             pack_match = re.search(r"PACK", upper_ipn)
-
-            # Handle Pack Logic
+            
             if pack_match:
                 logger.info(f"[Syncroth:process_ipn_list] Processing pack - upper_ipn: {upper_ipn}, clean_entry: {clean_entry}")
                 pack_items, updated_consumption = self.handle_packs_ratios(
@@ -255,16 +262,16 @@ class Syncroth(View):
                 for k, v in updated_consumption.items():
                     pack_consumption[k] = pack_consumption.get(k, 0) + v
                 continue
-
-            # Standard Non-Pack Item Fallback
-            try:
-                part = Part.objects.get(IPN=clean_entry)
-                part._pack_qty = requested_packs
-                part._raw_ipn = clean_entry
-                export_items.append(part)
-            except Part.DoesNotExist:
-                logger.warning(f"SKU not found: {clean_entry}")
-                continue
+            else:
+                # Standard Non-Pack Item Fallback
+                try:
+                    part = Part.objects.get(IPN=clean_entry)
+                    part._pack_qty = requested_packs
+                    part._raw_ipn = clean_entry
+                    export_items.append(part)
+                except Part.DoesNotExist:
+                    logger.warning(f"SKU not found: {clean_entry}")
+                    continue
 
         # Build Virtual Custom Subscriber Packs for Whatnot Export
         for sub_name, ipn_list in subscriber_pulls.items():

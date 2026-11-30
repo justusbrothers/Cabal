@@ -70,8 +70,11 @@ class Dewey(View):
 
                     try:
                         stock_qty = part.get_stock_qty()
-                    except Exception:
-                        pass
+                    except Exception as stock_err:
+                        logger.warning(
+                            f"[Dewey] Could not fetch stock quantity for part "
+                            f"{part.pk}: {stock_err}"
+                        )
 
                     results.append({
                         "ipn": part.IPN or "N/A",

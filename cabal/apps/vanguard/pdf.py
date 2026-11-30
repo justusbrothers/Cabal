@@ -44,7 +44,7 @@ def generate_pdf_response(items, sub_pulls_raw):
     story = []
 
     # Header Title
-    story.append(Paragraph("SYNCROTH GAME DAY STRATEGY REPORT", h1_style))
+    story.append(Paragraph("VANGUARD GAME DAY STRATEGY REPORT", h1_style))
     story.append(
         HRFlowable(
             width="100%",

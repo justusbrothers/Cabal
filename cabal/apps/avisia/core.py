@@ -2,36 +2,55 @@
 
 import io
 import json
+import threading
 
 import pandas as pd
 from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 
+_tables_ensured = False
+_tables_lock = threading.Lock()
+
+
 def _ensure_db_tables():
-    """Ensure PostgreSQL tables exist natively without migrations."""
-    with connection.cursor() as cursor:
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS buyers (
-                BUYER_NAME VARCHAR(255) PRIMARY KEY,
-                STATE VARCHAR(50),
-                COUNTRY VARCHAR(50),
-                LAST_TRANSACTION VARCHAR(50)
-            );
-        """)
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS tippers (
-                BUYER_NAME VARCHAR(255) PRIMARY KEY
-            );
-        """)
+    """Ensure PostgreSQL tables exist natively without migrations.
+
+    The DDL runs once per process (guarded), not on every request.
+    If the first run fails, the flag stays unset so the next request retries.
+    """
+    global _tables_ensured
+    if _tables_ensured:
+        return
+    with _tables_lock:
+        if _tables_ensured:
+            return
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS buyers (
+                    BUYER_NAME VARCHAR(255) PRIMARY KEY,
+                    STATE VARCHAR(50),
+                    COUNTRY VARCHAR(50),
+                    LAST_TRANSACTION VARCHAR(50)
+                );
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS tippers (
+                    BUYER_NAME VARCHAR(255) PRIMARY KEY
+                );
+            """)
+        _tables_ensured = True
 
 
+@login_required
+@staff_member_required
 @require_http_methods(["GET"])
 def get_customers(request):
     _ensure_db_tables()
@@ -56,7 +75,8 @@ def get_customers(request):
     return JsonResponse({"buyers": buyers, "tippers": tippers})
 
 
-@csrf_exempt
+@login_required
+@staff_member_required
 @require_http_methods(["POST"])
 def upload_customers(request):
     try:
@@ -103,7 +123,8 @@ def upload_customers(request):
         return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
 
-@csrf_exempt
+@login_required
+@staff_member_required
 @require_http_methods(["POST"])
 def clear_customers(request):
     _ensure_db_tables()
@@ -116,6 +137,7 @@ def clear_customers(request):
     })
 
 
+@method_decorator(staff_member_required, name="dispatch")
 class Avisia(View):
     template_name = "avisia/avisia.html"
 

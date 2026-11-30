@@ -12,7 +12,7 @@ logger = logging.getLogger("inventree")
 
 def download_excel(request):
     """Download Excel file optionally splitting Cover A Items and moving empty Retail values to 'With Errors'"""
-    df_json = request.session.get("lunar_df")
+    df_json = request.session.get("lunar_data_frame")
     if not df_json:
         logger.warning(
             "[Nexus Excel Download] Attempted Excel download with missing or expired session data."

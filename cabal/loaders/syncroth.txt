@@ -1,0 +1,5 @@
+cabal/apps/syncroth/core.py
+cabal/apps/syncroth/helpers.py
+cabal/apps/syncroth/parsers.py
+cabal/apps/syncroth/pdf.py
+cabal/static/cabal/js/syncroth/*.js

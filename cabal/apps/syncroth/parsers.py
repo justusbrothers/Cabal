@@ -2,7 +2,6 @@
 
 import csv
 import io
-# import logging
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -21,8 +20,6 @@ from .helpers import (
     get_part_images,
     normalize_ipn,
 )
-
-# logger = logging.getLogger("Syncroth")
 
 
 # Data Files
@@ -486,18 +483,9 @@ def build_woocommerce_data_file(items, request=None):
         "Visibility in catalog",
         "Short description",
         "Description",
-        # "Date sale price starts",
-        # "Date sale price ends",
-        # "Tax status",
-        # "Tax class",
         "In stock?",
         "Stock",
-        # "Backorders allowed?",
         "Sold individually?",
-        # "Weight (lbs)",
-        # "Length (in)",
-        # "Width (in)",
-        # "Height (in)",
         "Allow customer reviews?",
         "Purchase note",
         "Sale price",
@@ -506,28 +494,6 @@ def build_woocommerce_data_file(items, request=None):
         "Tags",
         "Shipping class",
         "Images",
-        # "Download limit",
-        # "Download expiry days",
-        # "Parent",
-        # "Grouped products",
-        # "Upsells",
-        # "Cross-sells",
-        # "External URL",
-        # "Button text",
-        # "Position",
-        # "Attribute 1 name",
-        # "Attribute 1 value(s)",
-        # "Attribute 1 visible",
-        # "Attribute 1 global",
-        # "Attribute 2 name",
-        # "Attribute 2 value(s)",
-        # "Attribute 2 visible",
-        # "Attribute 2 global",
-        # "Meta: _wpcom_is_markdown",
-        # "Download 1 name",
-        # "Download 1 URL",
-        # "Download 2 name",
-        # "Download 2 URL",
     ])
 
     for item in items:
@@ -535,54 +501,36 @@ def build_woocommerce_data_file(items, request=None):
         part_name = getattr(part, "name", "") or ""
         title = normalize_title_trailing_the(part_name)
 
+        qty = get_actual_quantity(part)
+        price = get_listing_price(part)
+        price_str = str(price) if price is not None else ""
+
         imgs = get_part_images(part, "woo", max_images=8)
         while len(imgs) < 8:
             imgs.append("")
         imgs = imgs[:8]
 
-    writer.writerow([
-        part.pk,
-        "Type",
-        part.IPN,
-        clean_text(title),
-        "Published",
-        "Is featured?",
-        "Visibility in catalog",
-        "Short description",
-        part.description,
-        # "Date sale price starts",
-        # "Date sale price ends",
-        # "Tax status",
-        # "Tax class",
-        "In stock?",
-        "Stock",
-        # "Backorders allowed?",
-        "Sold individually?",
-        # "Weight (lbs)",
-        # "Length (in)",
-        # "Width (in)",
-        # "Height (in)",
-        "Allow customer reviews?",
-        "Purchase note",
-        "Sale price",
-        "Regular price",
-        "Categories",
-        "Tags",
-        "Shipping class",
-        *imgs,
-        # get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
-        # get_parameter_value(part, "Comic Book Age", "Modern Comics"),
-        # clean_text(desc),
-        # str(qty),
-        # current_listing_type,
-        # formatted_price,
-        # shipping_profile,
-        # offerable,
-        # "Not Hazmat",
-        # condition,
-        # item_cost,
-        # getattr(part, "_original_clean_ipn", None) or getattr(part, "IPN", ""),
-        # *imgs,
-    ])
+        writer.writerow([
+            part.pk,
+            "simple",
+            part.IPN,
+            clean_text(title),
+            "Published",
+            "no",
+            "visible",
+            "",
+            clean_description_text(part.description or ""),
+            "yes" if qty > 0 else "no",
+            str(qty),
+            "no",
+            "no",
+            "",
+            price_str,
+            price_str,
+            get_parameter_value(part, "Whatnot_Category", "Comics & Manga"),
+            get_parameter_value(part, "Comic Book Age", "Modern Comics"),
+            "",
+            *imgs,
+        ])
 
     return output.getvalue()

@@ -1,7 +1,6 @@
 # /plugins/cabal/apps/spectacle/core.py
 
 import logging
-import traceback
 from pathlib import Path
 
 from django.core.cache import cache
@@ -336,7 +335,6 @@ class Spectacle(APIView):
                 {
                     "success": False,
                     "message": f"Internal Server Error: {str(e)}",
-                    "trace": traceback.format_exc(),
                 },
                 status=500,
             )

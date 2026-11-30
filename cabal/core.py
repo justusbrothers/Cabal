@@ -17,7 +17,5 @@ class Cabal(UrlsMixin, InvenTreePlugin):
     WEBSITE = "https://justusbrothers.shop"
     LICENSE = "MIT"
 
-    django_app_config = "cabal.apps.apps.CabalConfig"
-
     def setup_urls(self):
         return urlpatterns

@@ -11,7 +11,8 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csrf import csrf_exempt
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
-from openpyxl.workbook.child import INVALID_TITLE_REGEX
+# Same forbidden characters openpyxl's private INVALID_TITLE_REGEX uses for sheet titles
+INVALID_TITLE_REGEX = re.compile(r"[\\*?:/\[\]]")
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
 from cabal.constants import CUSTOMER_CODE_MAP
@@ -196,7 +197,7 @@ def generate_excel(request):
         for customer, cust_obj in parsed_customers.items():
             info = cust_obj.get("info", {})
             items = cust_obj.get("items", [])
-            customer_code = info.get("code", {})
+            customer_code = str(info.get("code", "") or "")
 
             # Use substitute name from constants map if available, otherwise generate shorthand
             cust_shorthand = generate_customer_shorthand(customer_code)
