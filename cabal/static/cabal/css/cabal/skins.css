@@ -1,0 +1,122 @@
+/* /plugins/Cabal/cabal/static/cabal/css/cabal/skins.css */
+
+/* ==========================================================================
+   Cabal Skins
+   A skin is activated by setting html[data-skin="<id>"] (via skins.js /
+   style_sync.js). Each non-neutral skin is a complete visual identity:
+   it overrides the light/dark surface tokens from cabal.css (higher
+   specificity) and ships its own detail rules.
+
+   Accent handling: the accent color itself is NOT set here — it is always
+   injected at runtime by style_sync.js (generateAccentCSS, appended after
+   this stylesheet with !important). Non-neutral skins declare their accent
+   in skins.js; style_sync.js resolves skin > stored accent swatch.
+   --accent-soft / --accent-hover stay auto-derived via color-mix.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   BLOODLINE — dark, gothic, serif, crimson
+   -------------------------------------------------------------------------- */
+html[data-skin="bloodline"] {
+    --bg: #0d090b;
+    --surface: #161013;
+    --surface2: #1e1417;
+    --border: #3a2429;
+    --text: #e9dce0;
+    --muted: #9b878d;
+    --radius: 3px;
+    --heading-font: Georgia, "Times New Roman", "Palatino Linotype", serif;
+    --shadow: 0 0 14px rgba(165, 32, 47, 0.14), 0 1px 2px rgba(0, 0, 0, 0.5);
+    --accent-text: #f3e3e5;
+}
+
+html[data-skin="bloodline"] .card {
+    border-left: 3px solid var(--accent-color);
+}
+
+html[data-skin="bloodline"] .btn {
+    letter-spacing: 0.06em;
+}
+
+html[data-skin="bloodline"] .portal-title {
+    font-family: var(--heading-font);
+    letter-spacing: 0.12em;
+}
+
+/* --------------------------------------------------------------------------
+   CIRCUIT — terminal neon, monospace, sharp
+   -------------------------------------------------------------------------- */
+html[data-skin="circuit"] {
+    --bg: #060809;
+    --surface: #0b1012;
+    --surface2: #0f1719;
+    --border: #16323a;
+    --text: #c9f2f7;
+    --muted: #56818c;
+    --radius: 0px;
+    --heading-font: ui-monospace, "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --shadow: 0 0 0 1px rgba(0, 229, 255, 0.12);
+    --accent-text: #04141a;
+}
+
+html[data-skin="circuit"] .card {
+    border-left: 3px solid var(--accent-color);
+}
+
+html[data-skin="circuit"] .card h2,
+html[data-skin="circuit"] .card .card-title {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+html[data-skin="circuit"] .btn {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+}
+
+html[data-skin="circuit"] .btn:hover {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-color) 45%, transparent);
+}
+
+html[data-skin="circuit"] .nav-tab-btn.active {
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--accent-color);
+}
+
+html[data-skin="circuit"] .nav-tab-btn.active::after {
+    content: none;
+}
+
+html[data-skin="circuit"] .portal-title {
+    font-family: var(--heading-font);
+    letter-spacing: 0.1em;
+}
+
+/* --------------------------------------------------------------------------
+   SLATE — soft neutrals, generous radii and shadows
+   -------------------------------------------------------------------------- */
+html[data-skin="slate"] {
+    --bg: #edf0f3;
+    --surface: #ffffff;
+    --surface2: #f6f8fa;
+    --border: #d8dee5;
+    --text: #2b333c;
+    --muted: #707c89;
+    --radius: 14px;
+    --shadow: 0 10px 28px rgba(43, 51, 60, 0.09);
+    --accent-text: #ffffff;
+}
+
+html[data-skin="slate"] .card {
+    border-radius: var(--radius);
+}
+
+html[data-skin="slate"] .card-body {
+    padding: 1.25rem;
+}
+
+html[data-skin="slate"] .btn {
+    font-weight: 500;
+}
+
+/* Neutral skin ships no bundle: cabal.css theme tokens apply as-is. */

@@ -67,6 +67,23 @@
         `;
     }
 
+    // Builds the same { primary, primaryRgb, hover } shape as ACCENT_COLORS
+    // from an arbitrary hex (used for skin accents).
+    function hexToAccent(hex) {
+        let h = String(hex || '').replace('#', '');
+        if (h.length === 3) h = h.split('').map(c => c + c).join('');
+        if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+
+        const channels = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+        const hover = '#' + channels.map(c => Math.round(c * 0.85).toString(16).padStart(2, '0')).join('');
+
+        return {
+            primary: '#' + h.toLowerCase(),
+            primaryRgb: channels.join(', '),
+            hover
+        };
+    }
+
     function applyStylesToDocument(doc, state) {
         if (!doc || !doc.documentElement) {
             console.error(`${CONTEXT} Cannot apply styles: Target document or documentElement is null/undefined.`);
@@ -74,8 +91,8 @@
             return;
         }
 
-        const { theme, accent } = state;
-        // console.log(`${CONTEXT} Applying styles -> Theme: "${theme}", Accent: "${accent}"`);
+        const { theme, accent, skin } = state;
+        // console.log(`${CONTEXT} Applying styles -> Theme: "${theme}", Accent: "${accent}", Skin: "${skin}"`);
 
         // 1. Theme Updates
         if (theme) {
@@ -92,9 +109,26 @@
             }
         }
 
-        // 2. Accent Color Dynamic CSS Injection
-        const activeAccent = ACCENT_COLORS[accent] ? accent : 'red';
-        const color = ACCENT_COLORS[activeAccent];
+        // 2. Skin Activation (token bundle in skins.css, keyed on html[data-skin])
+        const activeSkin = skin || 'neutral';
+        doc.documentElement.setAttribute('data-skin', activeSkin);
+        if (window.CabalSkins) CabalSkins.apply(doc, activeSkin);
+
+        // 3. Accent Color Dynamic CSS Injection
+        // Priority: non-neutral skin accent (skins.js) > stored accent swatch > red.
+        let color = null;
+        let activeAccent;
+        if (window.CabalSkins) {
+            const skinAccent = CabalSkins.resolveAccent({ skin: activeSkin });
+            if (skinAccent) {
+                color = hexToAccent(skinAccent);
+                activeAccent = activeSkin;
+            }
+        }
+        if (!color) {
+            activeAccent = ACCENT_COLORS[accent] ? accent : 'red';
+            color = ACCENT_COLORS[activeAccent];
+        }
 
         let styleTag = doc.getElementById('cabal-accent-styles');
 
@@ -116,7 +150,8 @@
         const state = {
             theme: localStorage.getItem('cabal-theme') || 
                 (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-            accent: localStorage.getItem('cabal-accent') || 'red'
+            accent: localStorage.getItem('cabal-accent') || 'red',
+            skin: (localStorage.getItem('cabal-skin') || 'neutral')
         };
 
         // console.log(`${CONTEXT} Loaded stored state:`, state);
@@ -165,6 +200,7 @@
 
         if (partialState.theme) localStorage.setItem('cabal-theme', currentState.theme);
         if (partialState.accent) localStorage.setItem('cabal-accent', currentState.accent);
+        if (partialState.skin) localStorage.setItem('cabal-skin', currentState.skin);
 
         applyStylesToDocument(document, currentState);
         updateControlUI(currentState);
@@ -194,7 +230,7 @@
         });
     }
 
-    function updateControlUI({ theme, accent }) {
+    function updateControlUI({ theme, accent, skin }) {
         const themeToggle = document.getElementById('themeToggle');
         if (themeToggle) {
             themeToggle.checked = (theme === 'dark');
@@ -205,6 +241,16 @@
             const buttons = accentPicker.querySelectorAll('.accent-option');
             buttons.forEach(btn => {
                 const isActive = btn.getAttribute('data-accent') === accent;
+                btn.classList.toggle('active', isActive);
+                btn.classList.toggle('border-3', isActive);
+            });
+        }
+
+        const skinPicker = document.getElementById('skinPicker');
+        if (skinPicker) {
+            const buttons = skinPicker.querySelectorAll('.skin-option');
+            buttons.forEach(btn => {
+                const isActive = btn.getAttribute('data-skin') === skin;
                 btn.classList.toggle('active', isActive);
                 btn.classList.toggle('border-3', isActive);
             });
@@ -231,7 +277,21 @@
                     e.preventDefault();
                     e.stopPropagation();
                     const accent = btn.getAttribute('data-accent');
-                    if (accent) syncState({ accent });
+                    // A custom accent swatch resets the skin to Neutral.
+                    if (accent) syncState({ accent, skin: 'neutral' });
+                }
+            });
+        }
+
+        const skinPicker = document.getElementById('skinPicker');
+        if (skinPicker) {
+            skinPicker.addEventListener('click', (e) => {
+                const btn = e.target.closest('.skin-option');
+                if (btn) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const skin = btn.getAttribute('data-skin');
+                    if (skin) syncState({ skin });
                 }
             });
         }

@@ -6,29 +6,49 @@
     --accent-color: var(--cabal-accent-color);
     --accent-hover: color-mix(in srgb, var(--cabal-accent-color) 85%, black);
     --accent-soft: color-mix(in srgb, var(--cabal-accent-color) 15%, transparent);
+    /* Skin tokens (Neutral defaults; overridden by [data-skin] in skins.css) */
+    --radius: 6px;
+    --heading-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    --accent-text: #ffffff;
+    /* Bootstrap bridges so .card / .btn / .shadow-sm follow skin tokens */
+    --bs-border-radius: var(--radius);
+    --bs-box-shadow-sm: var(--shadow);
 }
 
 /* 1. Light Mode Theme Variables (Default) */
 :root,
 [data-bs-theme="light"] {
-    --bg-color: #f8f9fa;
-    --panel-bg: #ffffff;
-    --border-color: #dee2e6;
-    --text-color: #212529;
-    --text-muted: #6c757d;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface2: #f0f1f3;
+    --border: #e2e4e8;
+    --text: #212529;
+    --muted: #6c757d;
+    --bg-color: var(--bg);
+    --panel-bg: var(--surface);
+    --border-color: var(--border);
+    --text-color: var(--text);
+    --text-muted: var(--muted);
     --hover-bg: rgba(0, 0, 0, 0.05);
     --active-tab-bg: rgba(0, 0, 0, 0.07);
     --active-tab-text: var(--accent-color);
-    --viewport-bg: #f8f9fa;
+    --viewport-bg: var(--bg);
 }
 
 /* 2. Dark Mode Theme Variables Overrides */
 [data-bs-theme="dark"] {
-    --bg-color: #1a1d20;
-    --panel-bg: #212529;
-    --border-color: #343a40;
-    --text-color: #f8f9fa;
-    --text-muted: #adb5bd;
+    --bg: #1a1d20;
+    --surface: #212529;
+    --surface2: #2b3138;
+    --border: #343a40;
+    --text: #f8f9fa;
+    --muted: #adb5bd;
+    --bg-color: var(--bg);
+    --panel-bg: var(--surface);
+    --border-color: var(--border);
+    --text-color: var(--text);
+    --text-muted: var(--muted);
     --hover-bg: rgba(255, 255, 255, 0.06);
     --active-tab-bg: rgba(255, 255, 255, 0.08);
     --active-tab-text: var(--accent-color);
@@ -50,6 +70,12 @@ body {
     flex-direction: column;
     /* overflow: hidden;*/
     transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--heading-font);
 }
 
 h1 em {
@@ -155,7 +181,7 @@ h1 em {
 .nav-tabs .nav-link.active {
     background-color: var(--accent-color) !important;
     border-color: var(--accent-color) !important;
-    color: #ffffff !important;
+    color: var(--accent-text) !important;
 }
 
 /* Primary & Accent Buttons */
@@ -163,7 +189,7 @@ h1 em {
 .btn-accent {
     background-color: var(--accent-color) !important;
     border-color: var(--accent-color) !important;
-    color: #ffffff !important;
+    color: var(--accent-text) !important;
 }
 
 .btn-primary:hover,
@@ -172,7 +198,7 @@ h1 em {
 .btn-accent:focus {
     background-color: var(--accent-hover) !important;
     border-color: var(--accent-hover) !important;
-    color: #ffffff !important;
+    color: var(--accent-text) !important;
 }
 
 /* Outline Buttons */
@@ -186,7 +212,7 @@ h1 em {
 .btn-outline-accent:hover {
     background-color: var(--accent-color) !important;
     border-color: var(--accent-color) !important;
-    color: #ffffff !important;
+    color: var(--accent-text) !important;
 }
 
 .active>.page-link,
@@ -221,4 +247,13 @@ h1 em {
 
 .border-accent {
     border-color: var(--accent-color) !important;
+}
+
+/* Skin Picker (portal dropdown) */
+.skin-option {
+    min-width: 130px;
+}
+
+.skin-option.active {
+    background-color: var(--active-tab-bg, rgba(128, 128, 128, 0.25)) !important;
 }
