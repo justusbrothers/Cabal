@@ -4,22 +4,26 @@
 // INDEXEDDB CONFIGURATION & HANDLERS
 // ==========================================
 window.db = null;
-const dbName = "NexusDB";
-const storeName = "orders";
+const dbName = "CerebroOrdersDB";
+const storeName = "ordersStore";
 
 const dbRequest = indexedDB.open(dbName, 1);
 
 dbRequest.onupgradeneeded = function(e) {
   const database = e.target.result;
-  const store = database.createObjectStore(storeName, { keyPath: "id", autoIncrement: true });
-  store.createIndex("focDate", "focDate", { unique: false });
-  store.createIndex("uniqueOrderKey", "uniqueOrderKey", { unique: true });
+  if (!database.objectStoreNames.contains(storeName)) {
+    const store = database.createObjectStore(storeName, { keyPath: "id", autoIncrement: true });
+    store.createIndex("focDate", "focDate", { unique: false });
+    store.createIndex("customer", "customer", { unique: false });
+    store.createIndex("comic", "comic", { unique: false });
+    store.createIndex("uniqueOrderKey", "uniqueOrderKey", { unique: true });
+  }
 };
 
 dbRequest.onsuccess = function(e) {
   window.db = e.target.result;
   console.log("Database initialized successfully!");
-  
+
   // Target the upcoming Wednesday's FOC Date upon database initialization
   const defaultFoc = window.getUpcomingWednesdayString();
   window.loadStoredDataAndRender(defaultFoc);
@@ -27,12 +31,23 @@ dbRequest.onsuccess = function(e) {
 
 dbRequest.onerror = function(e) {
   console.error("Database failed to open:", e.target.error);
+  
+  // Initialize with empty state if database fails to open
+  document.getElementById('previewCard').classList.add('d-none');
+  document.getElementById('actionsCard').classList.add('d-none');
+  document.getElementById('focFilterSelect').innerHTML = `<option value="all">📅 All Weeks</option>`;
 };
 
 // Loads database items, configures dropdown filters, and loads active UI views
 window.loadStoredDataAndRender = function(targetFocFilter = null) {
-  if (!window.db) return;
-  
+  if (!window.db) {
+    // If no database connection, initialize with empty state
+    document.getElementById('previewCard').classList.add('d-none');
+    document.getElementById('actionsCard').classList.add('d-none');
+    document.getElementById('focFilterSelect').innerHTML = `<option value="all">📅 All Weeks</option>`;
+    return;
+  }
+
   // If no target filter is passed, default dynamically to the upcoming Wednesday
   if (!targetFocFilter) {
     targetFocFilter = window.getUpcomingWednesdayString();
@@ -48,7 +63,7 @@ window.loadStoredDataAndRender = function(targetFocFilter = null) {
     if (window.rawParsedData.length > 0) {
       // Find unique FOC weeks to generate filtering choices
       const uniqueFocWeeks = [...new Set(window.rawParsedData.map(r => r.focDate))].sort();
-      
+
       // Render dynamic FOC Week dropdown elements
       let filterHtml = `<option value="all" ${targetFocFilter === 'all' ? 'selected' : ''}>📅 All Weeks</option>`;
       uniqueFocWeeks.forEach(week => {
@@ -68,11 +83,22 @@ window.loadStoredDataAndRender = function(targetFocFilter = null) {
       document.getElementById('previewCard').classList.remove('d-none');
       document.getElementById('actionsCard').classList.remove('d-none');
     } else {
-      // Reset everything if database is wiped clean
+      // Reset everything if database is wiped clean or empty
       document.getElementById('previewCard').classList.add('d-none');
       document.getElementById('actionsCard').classList.add('d-none');
       document.getElementById('focFilterSelect').innerHTML = `<option value="all">📅 All Weeks</option>`;
     }
+  };
+  
+  request.onerror = function(e) {
+    console.error("Database read error:", e.target.error);
+    // Even if there's an error, initialize empty state
+    window.rawParsedData = [];
+    window.filteredRows = [];
+    
+    document.getElementById('previewCard').classList.add('d-none');
+    document.getElementById('actionsCard').classList.add('d-none');
+    document.getElementById('focFilterSelect').innerHTML = `<option value="all">📅 All Weeks</option>`;
   };
 };
 

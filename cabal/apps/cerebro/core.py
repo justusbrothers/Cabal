@@ -98,7 +98,15 @@ def apply_fluffy_row_formatting(ws, start_row, max_row, max_col, price_col=None)
 @xframe_options_sameorigin
 def Cerebro(request):
     template_name = "cerebro/cerebro.html"
-    return render(request, template_name, context={"discount_rate": DISCOUNT_RATE})
+    
+    # Import the discount rate from constants
+    from cabal.utils.constants import DISCOUNT_RATE
+    
+    context = {
+        "discount_rate": DISCOUNT_RATE,
+    }
+    
+    return render(request, template_name, context=context)
 
 
 def _build_lunar_master_sheet(writer, lunar_orders, ipn_cache):

@@ -938,7 +938,7 @@ document.getElementById('btnToggleAllAccordions').addEventListener('click', (e) 
 // ==========================================
 document.addEventListener("DOMContentLoaded", () => {
   const focFilterSelect = document.getElementById('focFilterSelect');
-  
+
   // Set default sorting arrow values
   window.currentSortColumn = 'name';
   window.currentSortDirection = 'asc';
@@ -947,8 +947,23 @@ document.addEventListener("DOMContentLoaded", () => {
   if (focFilterSelect) {
     const defaultWednesday = window.getUpcomingWednesdayString();
     focFilterSelect.value = defaultWednesday;
-    window.loadStoredDataAndRender(defaultWednesday);
+    
+    // Make sure the page loads with data
+    try {
+      window.loadStoredDataAndRender(defaultWednesday);
+    } catch (e) {
+      console.error("Error loading initial data:", e);
+      // Ensure UI is in a clean state if there's an error
+      document.getElementById('previewCard').classList.add('d-none');
+      document.getElementById('actionsCard').classList.add('d-none');
+      focFilterSelect.innerHTML = `<option value="all">📅 All Weeks</option>`;
+    }
   } else {
-    window.loadStoredDataAndRender();
+    // If the select element doesn't exist, try to load anyway
+    try {
+      window.loadStoredDataAndRender();
+    } catch (e) {
+      console.error("Error loading initial data:", e);
+    }
   }
 });
