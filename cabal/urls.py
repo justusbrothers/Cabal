@@ -17,6 +17,7 @@ from .apps import (
     NightwatchLunar,
     NightwatchOverlap,
     NightwatchPenguin,
+    NightwatchSeries,
     NightwatchWeek,
     Oracle,
     Quantify,
@@ -75,4 +76,5 @@ urlpatterns = [
     path("nightwatch/lunar/", NightwatchLunar.as_view(), name="nightwatch-lunar"),
     path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
     path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
+    path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
 ]

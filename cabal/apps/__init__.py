@@ -12,6 +12,7 @@ from .nightwatch import (
     NightwatchOverlap,
     NightwatchPenguin,
     NightwatchWeek,
+    NightwatchSeries,
 )
 from .oracle import Oracle
 from .quantify import Quantify
@@ -36,6 +37,7 @@ __all__ = [
     "NightwatchLunar",
     "NightwatchOverlap",
     "NightwatchPenguin",
+    "NightwatchSeries",
     "NightwatchWeek",
     "Oracle",
     "Quantify",
