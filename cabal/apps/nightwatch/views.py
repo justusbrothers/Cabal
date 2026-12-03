@@ -98,14 +98,15 @@ class NightwatchImport(View):
         if request.POST.get("action") == "delete_week":
             distributor = request.POST.get("distributor", "")
             week_date_str = request.POST.get("week_date", "")
+            record_type = request.POST.get("record_type", "delivery")
             if distributor and week_date_str:
                 try:
                     wd = date.fromisoformat(week_date_str)
-                    delete_week(distributor, wd)
+                    delete_week(distributor, wd, record_type)
                     weeks = get_all_weeks()
                     import_reports.append({
                         "status": "success",
-                        "message": f"Deleted {distributor} week {week_date_str}.",
+                        "message": f"Deleted {distributor} {record_type} week {week_date_str}.",
                     })
                 except ValueError:
                     errors.append(f"Invalid date: {week_date_str}")
@@ -237,7 +238,7 @@ class NightwatchWeek(View):
         lines = get_week_lines(
             target_week["distributor"], 
             date.fromisoformat(target_week["week_date"]),
-            record_type=target_week.get("record_type", "delivery")
+            target_week.get("record_type", "delivery")
         )
 
         # Compute summary stats
