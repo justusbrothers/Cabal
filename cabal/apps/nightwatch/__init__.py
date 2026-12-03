@@ -9,7 +9,12 @@ from .core import (
     get_penguin_trends,
     get_week_lines,
     import_week,
+    import_sales_week,
     purge_all,
+    get_series_performance,
+    link_series,
+    get_series_mapping,
+    fuzzy_match_series,
 )
 from .views import (
     NightwatchHub,
@@ -18,15 +23,10 @@ from .views import (
     NightwatchOverlap,
     NightwatchPenguin,
     NightwatchWeek,
+    NightwatchSeries,
 )
 
 __all__ = [
-    "NightwatchHub",
-    "NightwatchImport",
-    "NightwatchLunar",
-    "NightwatchOverlap",
-    "NightwatchPenguin",
-    "NightwatchWeek",
     "_ensure_db_tables",
     "delete_week",
     "get_all_weeks",
@@ -35,5 +35,17 @@ __all__ = [
     "get_penguin_trends",
     "get_week_lines",
     "import_week",
+    "import_sales_week",
     "purge_all",
+    "get_series_performance",
+    "link_series",
+    "get_series_mapping",
+    "fuzzy_match_series",
+    "NightwatchHub",
+    "NightwatchImport",
+    "NightwatchLunar",
+    "NightwatchOverlap",
+    "NightwatchPenguin",
+    "NightwatchSeries",
+    "NightwatchWeek",
 ]
