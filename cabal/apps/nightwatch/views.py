@@ -32,12 +32,9 @@ logger = logging.getLogger("Nightwatch")
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchHub(View):
     template_name = "nightwatch/nightwatch.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request):
         _ensure_db_tables()
@@ -61,12 +58,9 @@ class NightwatchHub(View):
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchImport(View):
     template_name = "nightwatch/import.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request):
         _ensure_db_tables()
@@ -183,12 +177,9 @@ class NightwatchImport(View):
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchWeek(View):
     template_name = "nightwatch/week.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request, pk=None):
         _ensure_db_tables()
@@ -247,12 +238,9 @@ class NightwatchWeek(View):
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchLunar(View):
     template_name = "nightwatch/lunar.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request):
         _ensure_db_tables()
@@ -288,12 +276,9 @@ class NightwatchLunar(View):
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchPenguin(View):
     template_name = "nightwatch/penguin.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request):
         _ensure_db_tables()
@@ -321,12 +306,9 @@ class NightwatchPenguin(View):
 # ---------------------------------------------------------------------------
 
 @method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
 class NightwatchOverlap(View):
     template_name = "nightwatch/overlap.html"
-
-    @method_decorator(xframe_options_sameorigin)
-    def dispatch(self, *args, **kwargs):
-        return super().dispatch(*args, **kwargs)
 
     def get(self, request):
         _ensure_db_tables()
