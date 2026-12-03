@@ -1,3 +1,6 @@
+# Local data files (Lunar/Penguin order exports, generated outputs)
+data/
+
 # macOS metadata files
 ._*
 .DS_Store
