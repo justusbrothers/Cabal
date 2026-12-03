@@ -44,15 +44,15 @@
                         <td>{{ w.line_count }}</td>
                         <td class="text-end">{{ w.total_qty }}</td>
                         <td class="text-end {% if w.delta_qty > 0 %}text-success{% elif w.delta_qty < 0 %}text-danger{% endif %}">
-                            {% if w.delta_qty > 0 %}+{% endif %}{{ w.delta_qty }}
+                            {% if w.delta_qty > 0 %}+{% elif w.delta_qty < 0 %}-{% endif %}{{ w.delta_qty|abs }}
                         </td>
                         <td class="text-end">${{ w.total_spend|floatformat:2 }}</td>
                         <td class="text-end {% if w.delta_spend > 0 %}text-success{% elif w.delta_spend < 0 %}text-danger{% endif %}">
-                            {% if w.delta_spend > 0 %}+{% endif %}${{ w.delta_spend|floatformat:2 }}
+                            {% if w.delta_spend > 0 %}+${{ w.delta_spend|floatformat:2 }}{% elif w.delta_spend < 0 %}-${{ w.delta_spend|floatformat:2|slice:"1:" }}{% else %}$0.00{% endif %}
                         </td>
                         <td class="text-end">${{ w.total_margin|floatformat:2 }}</td>
                         <td class="text-end {% if w.delta_margin > 0 %}text-success{% elif w.delta_margin < 0 %}text-danger{% endif %}">
-                            {% if w.delta_margin > 0 %}+{% endif %}${{ w.delta_margin|floatformat:2 }}
+                            {% if w.delta_margin > 0 %}+${{ w.delta_margin|floatformat:2 }}{% elif w.delta_margin < 0 %}-${{ w.delta_margin|floatformat:2|slice:"1:" }}{% else %}$0.00{% endif %}
                         </td>
                     </tr>
                     {% endfor %}
