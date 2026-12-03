@@ -24,9 +24,8 @@ dbRequest.onsuccess = function(e) {
   window.db = e.target.result;
   console.log("Database initialized successfully!");
 
-  // Target the upcoming Wednesday's FOC Date upon database initialization
-  const defaultFoc = window.getUpcomingWednesdayString();
-  window.loadStoredDataAndRender(defaultFoc);
+  // Default to "All Weeks" so all stored data renders on page load
+  window.loadStoredDataAndRender("all");
 };
 
 dbRequest.onerror = function(e) {
@@ -48,9 +47,9 @@ window.loadStoredDataAndRender = function(targetFocFilter = null) {
     return;
   }
 
-  // If no target filter is passed, default dynamically to the upcoming Wednesday
+  // If no target filter is passed, default to showing all weeks
   if (!targetFocFilter) {
-    targetFocFilter = window.getUpcomingWednesdayString();
+    targetFocFilter = "all";
   }
 
   const transaction = window.db.transaction([storeName], "readonly");

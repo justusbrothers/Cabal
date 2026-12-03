@@ -945,12 +945,9 @@ document.addEventListener("DOMContentLoaded", () => {
   updateOuterSortArrows(); // <--- Run this here!
 
   if (focFilterSelect) {
-    const defaultWednesday = window.getUpcomingWednesdayString();
-    focFilterSelect.value = defaultWednesday;
-    
-    // Make sure the page loads with data
+    // Default to "All Weeks" so all stored data renders on page load
     try {
-      window.loadStoredDataAndRender(defaultWednesday);
+      window.loadStoredDataAndRender("all");
     } catch (e) {
       console.error("Error loading initial data:", e);
       // Ensure UI is in a clean state if there's an error
