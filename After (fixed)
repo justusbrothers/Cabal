@@ -1,0 +1,1 @@
+{% if w.delta_qty > 0 %}+{{ w.delta_qty }}{% elif w.delta_qty < 0 %}-{{ w.delta_qty|floatformat:0|slice:"1:" }}{% else %}0{% endif %}
