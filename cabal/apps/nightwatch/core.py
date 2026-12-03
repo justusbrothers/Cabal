@@ -45,6 +45,17 @@ def _ensure_db_tables():
             except:
                 pass  # Constraint might not exist
             
+            # Create or alter the weeks table to include record_type column
+            try:
+                cursor.execute("SELECT column_name FROM information_schema.columns WHERE table_name='nightwatch_weeks' AND column_name='record_type';")
+                record_type_exists = cursor.fetchone()
+                
+                if not record_type_exists:
+                    # Add record_type column if it doesn't exist
+                    cursor.execute("ALTER TABLE nightwatch_weeks ADD COLUMN IF NOT EXISTS record_type VARCHAR(10) NOT NULL DEFAULT 'delivery';")
+            except:
+                pass  # If we can't check, proceed with creating table
+            
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS nightwatch_weeks (
                     id SERIAL PRIMARY KEY,
