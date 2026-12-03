@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Cross-Distributor Overlap</h2>
+        <a href="{% url 'plugin:cabal:nightwatch' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to Hub
+        </a>
+    </div>
+
+    {% if not overlap %}
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-2"></i>
+        No overlap detected. Import both Lunar and Penguin CSVs to see which titles appear in both distributors' orders.
+    </div>
+    {% endif %}
+
+    {% if overlap %}
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-circle me-1"></i>
+        <strong>{{ total_overlaps }}</strong> title(s) ordered by both Lunar and Penguin.
+        These represent potential double-sourcing or split orders.
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-list me-1"></i>Overlapping Titles
+        </div>
+        <div class="card-body p-0" style="max-height: 75vh; overflow-y: auto;">
+            <table class="table table-sm table-hover table-striped mb-0">
+                <thead class="sticky-top">
+                    <tr>
+                        <th>Lunar Title</th>
+                        <th>Lunar Qty</th>
+                        <th>Lunar Weeks</th>
+                        <th>Penguin Title</th>
+                        <th>Penguin Qty</th>
+                        <th>Penguin Weeks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in overlap %}
+                    <tr>
+                        <td class="text-truncate" style="max-width: 250px;" title="{{ o.lunar_title }}">{{ o.lunar_title }}</td>
+                        <td class="text-end">{{ o.lunar_qty }}</td>
+                        <td class="small text-muted">{{ o.lunar_weeks|join:", " }}</td>
+                        <td class="text-truncate" style="max-width: 250px;" title="{{ o.penguin_title }}">{{ o.penguin_title }}</td>
+                        <td class="text-end">{{ o.penguin_qty }}</td>
+                        <td class="small text-muted">{{ o.penguin_weeks|join:", " }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

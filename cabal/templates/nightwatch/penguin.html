@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2 class="mb-0"><i class="bi bi-book me-2"></i>Penguin Dashboard</h2>
+        <a href="{% url 'plugin:cabal:nightwatch' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to Hub
+        </a>
+    </div>
+
+    {% if not week_summary %}
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-2"></i>No Penguin data imported yet.
+        <a href="{% url 'plugin:cabal:nightwatch-import' %}">Upload a Penguin CSV</a> to see trends.
+    </div>
+    {% endif %}
+
+    <!-- Week-over-Week Table -->
+    {% if week_summary %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-graph-up me-1"></i>Week-over-Week Summary
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Week</th>
+                        <th>Lines</th>
+                        <th>Qty</th>
+                        <th>Δ Qty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for w in week_summary %}
+                    <tr>
+                        <td>{{ w.week_date }}</td>
+                        <td>{{ w.line_count }}</td>
+                        <td class="text-end">{{ w.total_qty }}</td>
+                        <td class="text-end {% if w.delta_qty > 0 %}text-success{% elif w.delta_qty < 0 %}text-danger{% endif %}">
+                            {% if w.delta_qty > 0 %}+{% endif %}{{ w.delta_qty }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Creator Trends -->
+    {% if creator_trends %}
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-people me-1"></i>Top Creators (by total qty)
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Creator</th>
+                        <th>Total Qty</th>
+                        <th>Weeks Present</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in creator_trends %}
+                    <tr>
+                        <td class="text-muted">{{ forloop.counter }}</td>
+                        <td>{{ c.creator }}</td>
+                        <td class="text-end">{{ c.total_qty }}</td>
+                        <td class="text-end">{{ c.weeks_present }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

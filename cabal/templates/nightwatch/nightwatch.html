@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2 class="mb-0"><i class="bi bi-moon-stars-fill me-2"></i>Nightwatch — Order Intelligence</h2>
+        <a href="{% url 'plugin:cabal:nightwatch-import' %}" class="btn btn-primary">
+            <i class="bi bi-upload me-1"></i>Import CSVs
+        </a>
+    </div>
+
+    {% if total_weeks == 0 %}
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-2"></i>
+        No weeks imported yet. <a href="{% url 'plugin:cabal:nightwatch-import' %}">Upload your first CSV</a> to get started.
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- Lunar Weeks -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-moon me-1"></i> Lunar Weeks ({{ lunar_weeks|length }})
+                </div>
+                <div class="card-body p-0">
+                    {% if lunar_weeks %}
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Week</th>
+                                <th>Lines</th>
+                                <th>Imported</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for w in lunar_weeks %}
+                            <tr>
+                                <td>{{ w.week_date }}</td>
+                                <td>{{ w.line_count }}</td>
+                                <td>{{ w.imported_at|date:"M j, Y H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'plugin:cabal:nightwatch-week' %}?id={{ w.id }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div class="p-3 text-muted">No Lunar weeks imported.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Penguin Weeks -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-secondary text-white">
+                    <i class="bi bi-book me-1"></i> Penguin Weeks ({{ penguin_weeks|length }})
+                </div>
+                <div class="card-body p-0">
+                    {% if penguin_weeks %}
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Week</th>
+                                <th>Lines</th>
+                                <th>Imported</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for w in penguin_weeks %}
+                            <tr>
+                                <td>{{ w.week_date }}</td>
+                                <td>{{ w.line_count }}</td>
+                                <td>{{ w.imported_at|date:"M j, Y H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'plugin:cabal:nightwatch-week' %}?id={{ w.id }}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div class="p-3 text-muted">No Penguin weeks imported.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Links -->
+    <div class="row g-3 mt-4">
+        <div class="col-6 col-md-3">
+            <a href="{% url 'plugin:cabal:nightwatch-lunar' %}" class="btn btn-outline-primary w-100">
+                <i class="bi bi-graph-up me-1"></i>Lunar Dashboard
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{% url 'plugin:cabal:nightwatch-penguin' %}" class="btn btn-outline-secondary w-100">
+                <i class="bi bi-graph-up me-1"></i>Penguin Dashboard
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{% url 'plugin:cabal:nightwatch-overlap' %}" class="btn btn-outline-warning w-100">
+                <i class="bi bi-diagram-3 me-1"></i>Overlap
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="{% url 'plugin:cabal:nightwatch-import' %}" class="btn btn-outline-dark w-100">
+                <i class="bi bi-gear me-1"></i>Manage
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

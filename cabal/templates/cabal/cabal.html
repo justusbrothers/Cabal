@@ -66,6 +66,12 @@
                     Quantify
                 </button>
             </li>
+
+            <li class="d-flex align-items-stretch">
+                <button class="nav-tab-btn d-flex align-items-center px-3 border-0 bg-transparent h-100 position-relative" data-target="tab-nightwatch">
+                    Nightwatch
+                </button>
+            </li>
         </ul>
     </div>
 
@@ -170,6 +176,13 @@
         id="tab-quantify"
         class="tab-panel w-100 h-100 border-0"
         src="{% url 'plugin:cabal:quantify' %}"
+        loading="lazy">
+    </iframe>
+
+    <iframe
+        id="tab-nightwatch"
+        class="tab-panel w-100 h-100 border-0"
+        src="{% url 'plugin:cabal:nightwatch' %}"
         loading="lazy">
     </iframe>
 </main>

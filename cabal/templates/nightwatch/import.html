@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2 class="mb-0"><i class="bi bi-upload me-2"></i>Nightwatch — Import & Manage</h2>
+        <a href="{% url 'plugin:cabal:nightwatch' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back to Hub
+        </a>
+    </div>
+
+    <!-- Import Reports -->
+    {% if import_reports %}
+    <div class="alert alert-success">
+        <h6><i class="bi bi-check-circle me-1"></i>Import Results</h6>
+        <ul class="mb-0">
+            {% for r in import_reports %}
+            <li>
+                <strong>{{ r.file }}</strong> → {{ r.distributor|capfirst }} week {{ r.week_date }}
+                — {{ r.lines_in }} lines
+                {% if r.created %}<span class="badge bg-success">Created</span>{% endif %}
+                {% if r.replaced %}<span class="badge bg-warning text-dark">Replaced</span>{% endif %}
+                {% if r.warning %}<br><small class="text-warning">{{ r.warning }}</small>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Errors -->
+    {% if errors %}
+    <div class="alert alert-danger">
+        <h6><i class="bi bi-exclamation-triangle me-1"></i>Errors</h6>
+        <ul class="mb-0">
+            {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Upload Form -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Upload Distributor CSVs
+        </div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">CSV Files (Lunar and/or Penguin)</label>
+                    <input type="file" class="form-control" name="csv_files" multiple accept=".csv,.txt">
+                    <div class="form-text">
+                        Upload one or more distributor CSV exports. The parser auto-detects the distributor
+                        (Lunar vs Penguin) by scanning for the header row.
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-cloud-upload me-1"></i>Parse & Import
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Week Management -->
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <span><i class="bi bi-list-ul me-1"></i>Imported Weeks ({{ weeks|length }})</span>
+            {% if weeks %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Purge ALL Nightwatch data? This cannot be undone.');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="purge_all">
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i>Purge All
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        <div class="card-body p-0">
+            {% if weeks %}
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Distributor</th>
+                        <th>Week</th>
+                        <th>Lines</th>
+                        <th>Source File</th>
+                        <th>Imported</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for w in weeks %}
+                    <tr>
+                        <td>
+                            <span class="badge {% if w.distributor == 'lunar' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                {{ w.distributor|capfirst }}
+                            </span>
+                        </td>
+                        <td>{{ w.week_date }}</td>
+                        <td>{{ w.line_count }}</td>
+                        <td class="text-truncate" style="max-width: 200px;">{{ w.source_file }}</td>
+                        <td>{{ w.imported_at|date:"M j, Y H:i" }}</td>
+                        <td class="text-nowrap">
+                            <a href="{% url 'plugin:cabal:nightwatch-week' %}?id={{ w.id }}" class="btn btn-sm btn-outline-primary" title="View">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <form method="post" class="d-inline" onsubmit="return confirm('Delete {{ w.distributor }} week {{ w.week_date }}?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_week">
+                                <input type="hidden" name="distributor" value="{{ w.distributor }}">
+                                <input type="hidden" name="week_date" value="{{ w.week_date }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                    <i class="bi bi-x-circle"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="p-3 text-muted">No weeks imported yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

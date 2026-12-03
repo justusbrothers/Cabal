@@ -5,6 +5,14 @@ from .cerebro import Cerebro, generate_excel
 from .dewey import Dewey
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
+from .nightwatch import (
+    NightwatchHub,
+    NightwatchImport,
+    NightwatchLunar,
+    NightwatchOverlap,
+    NightwatchPenguin,
+    NightwatchWeek,
+)
 from .oracle import Oracle
 from .quantify import Quantify
 from .spectacle import Spectacle
@@ -23,6 +31,12 @@ __all__ = [
     "LookupPacksApiView",
     "LookupSinceApiView",
     "Nexus",
+    "NightwatchHub",
+    "NightwatchImport",
+    "NightwatchLunar",
+    "NightwatchOverlap",
+    "NightwatchPenguin",
+    "NightwatchWeek",
     "Oracle",
     "Quantify",
     "Spectacle",
