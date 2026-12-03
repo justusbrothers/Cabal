@@ -7,6 +7,7 @@ Does NOT reuse nexus/csv.py's broken is_penguin sniffer.
 """
 
 import hashlib
+import json
 import logging
 import re
 from datetime import date, datetime
