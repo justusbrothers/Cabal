@@ -21,7 +21,11 @@ logger = logging.getLogger("Nightwatch")
 # Column markers that indicate a valid header row for each distributor
 _LUNAR_HEADER_MARKERS = {"code", "title", "qty", "upc", "in-store date", "po number"}
 _PENGUIN_HEADER_MARKERS = {"carton #", "title", "isbn", "on sale", "quantity", "author"}
-_WHATNOT_HEADER_MARKERS = {"order_id", "transaction_type", "report_start_date"}
+_WHATNOT_HEADER_MARKERS = {
+    "order_id", "transaction_type", "report_start_date", "buyer_paid",
+    "transaction_amount", "commission_fee", "payment_processing_fee",
+    "shipping_fee", "cost_of_goods", "buy_format", "sku"
+}
 
 
 def find_header_row(lines):
@@ -54,6 +58,28 @@ def find_header_row(lines):
         penguin_hits = sum(1 for m in _PENGUIN_HEADER_MARKERS if m in cols)
         if penguin_hits >= 3:
             logger.debug(f"[Nightwatch Parser] Penguin header found at line {i}: {cols}")
+            return i, "penguin"
+
+    # If we can't find exact matches, try a more flexible approach
+    # Check for common patterns that might indicate Whatnot files
+    for i, line in enumerate(lines):
+        stripped = line.strip().lower()
+        if not stripped:
+            continue
+            
+        # Look for whatnot-like patterns (case insensitive)
+        if "order_id" in stripped and "transaction_type" in stripped:
+            logger.debug(f"[Nightwatch Parser] Flexible Whatnot header found at line {i}: {stripped}")
+            return i, "whatnot"
+            
+        # Look for lunar-like patterns
+        if ("code" in stripped or "title" in stripped) and ("qty" in stripped or "quantity" in stripped):
+            logger.debug(f"[Nightwatch Parser] Flexible Lunar header found at line {i}: {stripped}")
+            return i, "lunar"
+            
+        # Look for penguin-like patterns
+        if ("carton" in stripped or "title" in stripped) and ("isbn" in stripped or "quantity" in stripped):
+            logger.debug(f"[Nightwatch Parser] Flexible Penguin header found at line {i}: {stripped}")
             return i, "penguin"
 
     raise ValueError(
