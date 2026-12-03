@@ -21,6 +21,7 @@ logger = logging.getLogger("Nightwatch")
 # Column markers that indicate a valid header row for each distributor
 _LUNAR_HEADER_MARKERS = {"code", "title", "qty", "upc", "in-store date", "po number"}
 _PENGUIN_HEADER_MARKERS = {"carton #", "title", "isbn", "on sale", "quantity", "author"}
+_WHATNOT_HEADER_MARKERS = {"order_id", "transaction_type", "report_start_date"}
 
 
 def find_header_row(lines):
@@ -36,6 +37,12 @@ def find_header_row(lines):
 
         # Split on comma to get column names
         cols = [c.strip().lower() for c in stripped.split(",")]
+
+        # Check Whatnot markers (need at least 3 matches)
+        whatnot_hits = sum(1 for m in _WHATNOT_HEADER_MARKERS if m in cols)
+        if whatnot_hits >= 3:
+            logger.debug(f"[Nightwatch Parser] Whatnot header found at line {i}: {cols}")
+            return i, "whatnot"
 
         # Check Lunar markers (need at least 3 matches)
         lunar_hits = sum(1 for m in _LUNAR_HEADER_MARKERS if m in cols)
@@ -147,18 +154,25 @@ def get_join_key(ean):
 # Lunar parser
 # ---------------------------------------------------------------------------
 
-def parse_lunar(lines, header_idx):
+def parse_lunar(lines, header_idx, is_order=False):
     """Parse a Lunar CSV into a list of normalized line dicts.
 
     Expected columns (after header):
         Code, Title, Qty, Retail, Discount, Discounted Price, Total,
         UPC, PO Number, In-Store Date, Item Category, Country of Origin
+
+    For order files, no In-Store Date column exists.
     """
     import csv
     import io
 
     # Reconstruct the CSV from header onward
     csv_text = "\n".join(lines[header_idx:])
+    
+    # Handle BOM for order files
+    if csv_text.startswith('\ufeff'):
+        csv_text = csv_text[1:]
+        
     reader = csv.DictReader(io.StringIO(csv_text))
 
     raw_rows = []
@@ -171,8 +185,10 @@ def parse_lunar(lines, header_idx):
     logger.debug(f"[Nightwatch Parser] Lunar: {len(raw_rows)} raw rows parsed.")
 
     # Determine the week date (most common In-Store Date)
-    week_date = _extract_most_common_date(raw_rows, "In-Store Date")
-
+    week_date = None
+    if not is_order:
+        week_date = _extract_most_common_date(raw_rows, "In-Store Date")
+    
     # Normalize each row
     normalized = []
     for row in raw_rows:
@@ -274,18 +290,24 @@ def _dedup_lunar(lines):
 # Penguin parser
 # ---------------------------------------------------------------------------
 
-def parse_penguin(lines, header_idx):
+def parse_penguin(lines, header_idx, is_order=False):
     """Parse a Penguin CSV into a list of normalized line dicts.
 
     Expected columns (after header):
         Carton #, Title, Author, ISBN, Format, On Sale, Carton Qty, Quantity
 
-    Note: No pricing columns exist in Penguin exports.
+    For order files, no pricing columns exist.
     """
     import csv
     import io
 
+    # Reconstruct the CSV from header onward
     csv_text = "\n".join(lines[header_idx:])
+    
+    # Handle BOM for order files
+    if csv_text.startswith('\ufeff'):
+        csv_text = csv_text[1:]
+        
     reader = csv.DictReader(io.StringIO(csv_text))
 
     raw_rows = []
@@ -297,7 +319,9 @@ def parse_penguin(lines, header_idx):
     logger.debug(f"[Nightwatch Parser] Penguin: {len(raw_rows)} raw rows parsed.")
 
     # Determine the week date (most common On Sale date)
-    week_date = _extract_most_common_date(raw_rows, "On Sale")
+    week_date = None
+    if not is_order:
+        week_date = _extract_most_common_date(raw_rows, "On Sale")
 
     # Normalize each row
     normalized = []
@@ -370,6 +394,87 @@ def _dedup_penguin(lines):
 
 
 # ---------------------------------------------------------------------------
+# Whatnot parser
+# ---------------------------------------------------------------------------
+
+def parse_whatnot_earnings(lines):
+    """Parse a Whatnot earnings CSV into a list of normalized line dicts.
+
+    Expected columns include:
+        ORDER_ID, TRANSACTION_TYPE, REPORT_START_DATE, BUYER_PAID,
+        TRANSACTION_AMOUNT, COMMISSION_FEE, PAYMENT_PROCESSING_FEE,
+        SHIPPING_FEE, COST_OF_GOODS, BUY_FORMAT, SKU
+    """
+    import csv
+    import io
+
+    # Reconstruct the CSV from header onward
+    csv_text = "\n".join(lines)
+    
+    # Handle BOM for Whatnot files
+    if csv_text.startswith('\ufeff'):
+        csv_text = csv_text[1:]
+        
+    reader = csv.DictReader(io.StringIO(csv_text))
+
+    raw_rows = []
+    for row in reader:
+        if not any(v and v.strip() for v in row.values()):
+            continue
+        raw_rows.append(row)
+
+    logger.debug(f"[Nightwatch Parser] Whatnot: {len(raw_rows)} raw rows parsed.")
+
+    # Determine the week date from REPORT_START_DATE
+    week_date = None
+    if raw_rows:
+        report_start_date = raw_rows[0].get("REPORT_START_DATE", "")
+        if report_start_date:
+            week_date = _parse_date_flexible(report_start_date)
+
+    # Normalize each row
+    normalized = []
+    for row in raw_rows:
+        order_id = (row.get("ORDER_ID") or "").strip()
+        transaction_type = (row.get("TRANSACTION_TYPE") or "").strip()
+        report_start_date = (row.get("REPORT_START_DATE") or "").strip()
+        buyer_paid = _safe_float(row.get("BUYER_PAID"))
+        transaction_amount = _safe_float(row.get("TRANSACTION_AMOUNT"))
+        commission_fee = _safe_float(row.get("COMMISSION_FEE"))
+        payment_processing_fee = _safe_float(row.get("PAYMENT_PROCESSING_FEE"))
+        shipping_fee = _safe_float(row.get("SHIPPING_FEE"))
+        cost_of_goods = _safe_float(row.get("COST_OF_GOODS"))
+        buy_format = (row.get("BUY_FORMAT") or "").strip()
+        sku = (row.get("SKU") or "").strip()
+
+        # Extract series from SKU (CB_{PUB}_{SERIES}-{ISSUE}{COVER?})
+        series = None
+        if sku and sku.startswith("CB_"):
+            parts = sku.split("_")
+            if len(parts) >= 3:
+                series = parts[2].split("-")[0]
+
+        normalized.append({
+            "order_id": order_id,
+            "transaction_type": transaction_type,
+            "report_start_date": report_start_date,
+            "buyer_paid": buyer_paid,
+            "transaction_amount": transaction_amount,
+            "commission_fee": commission_fee,
+            "payment_processing_fee": payment_processing_fee,
+            "shipping_fee": shipping_fee,
+            "cost_of_goods": cost_of_goods,
+            "buy_format": buy_format,
+            "sku": sku,
+            "week_date": week_date,
+            "series": series,
+        })
+
+    logger.debug(f"[Nightwatch Parser] Whatnot: {len(normalized)} lines after parsing.")
+    return normalized, week_date
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -419,6 +524,10 @@ def _extract_most_common_date(rows, date_col):
 
 def _parse_date_flexible(raw):
     """Try multiple date formats to parse a date string."""
+    if not raw:
+        return None
+        
+    # Try different date formats
     formats = [
         "%Y-%m-%d",
         "%m/%d/%Y",
@@ -427,7 +536,9 @@ def _parse_date_flexible(raw):
         "%B %d, %Y",
         "%b %d, %Y",
         "%Y/%m/%d",
+        "%Y-%m-%d %H:%M:%S",
     ]
+    
     for fmt in formats:
         try:
             return datetime.strptime(raw.strip(), fmt).date()
@@ -462,17 +573,41 @@ def parse_csv_file(file_content, filename=""):
     -------
     tuple of (list[dict], date, str)
     """
+    # Handle BOM at the beginning of the file
+    if file_content.startswith('\ufeff'):
+        file_content = file_content[1:]
+    
     lines = file_content.splitlines()
     logger.info(f"[Nightwatch Parser] Parsing file: {filename} ({len(lines)} lines)")
 
     header_idx, distributor = find_header_row(lines)
 
-    if distributor == "lunar":
-        lines_data, week_date = parse_lunar(lines, header_idx)
+    # Check if this is a Whatnot earnings file
+    if distributor == "whatnot":
+        lines_data, week_date = parse_whatnot_earnings(lines)
+    elif distributor == "lunar":
+        # Check if it's an order file by filename
+        is_order = "order" in filename.lower()
+        lines_data, week_date = parse_lunar(lines, header_idx, is_order)
+    elif distributor == "penguin":
+        # Check if it's an order file by filename
+        is_order = "order" in filename.lower()
+        lines_data, week_date = parse_penguin(lines, header_idx, is_order)
     else:
-        lines_data, week_date = parse_penguin(lines, header_idx)
+        raise ValueError(f"Unknown distributor: {distributor}")
 
     logger.info(
         f"[Nightwatch Parser] Parsed {distributor}: {len(lines_data)} lines, week={week_date}"
     )
+    
+    # For order files, extract week date from filename
+    if "order" in filename.lower() and distributor in ["lunar", "penguin"]:
+        week_date_str = filename.split("-")[1]  # e.g., "1209" from "lunar-1209-order"
+        
+        # Convert MMDD to YYYY-MM-DD (assuming year 2026)
+        if len(week_date_str) == 4:
+            month = int(week_date_str[:2])
+            day = int(week_date_str[2:])
+            week_date = date(2026, month, day)
+    
     return lines_data, week_date, distributor
