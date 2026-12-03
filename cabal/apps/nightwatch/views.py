@@ -20,7 +20,9 @@ from .core import (
     get_penguin_trends,
     get_week_lines,
     import_week,
+    import_sales_week,
     purge_all,
+    get_series_performance,
 )
 from .parsers import compute_content_hash, parse_csv_file
 
@@ -134,13 +136,32 @@ class NightwatchImport(View):
                 lines_data, week_date, distributor = parse_csv_file(file_content, filename)
                 content_hash = compute_content_hash(lines_data)
 
-                result = import_week(
-                    distributor=distributor,
-                    week_date=week_date,
-                    source_file=filename,
-                    lines_data=lines_data,
-                    content_hash=content_hash,
-                )
+                # Determine record_type from filename
+                record_type = "delivery"
+                if "order" in filename.lower():
+                    record_type = "order"
+                elif "earnings" in filename.lower():
+                    record_type = "sales"
+
+                if record_type == "sales":
+                    # Handle Whatnot earnings files
+                    result = import_sales_week(
+                        distributor=distributor,
+                        week_date=week_date,
+                        source_file=filename,
+                        lines_data=lines_data,
+                        content_hash=content_hash,
+                    )
+                else:
+                    # Handle order/delivery files
+                    result = import_week(
+                        distributor=distributor,
+                        week_date=week_date,
+                        source_file=filename,
+                        lines_data=lines_data,
+                        content_hash=content_hash,
+                        record_type=record_type,
+                    )
 
                 report = {
                     "file": filename,
@@ -212,8 +233,11 @@ class NightwatchWeek(View):
             }
             return render(request, self.template_name, context)
 
+        # Pass record_type to get_week_lines
         lines = get_week_lines(
-            target_week["distributor"], date.fromisoformat(target_week["week_date"])
+            target_week["distributor"], 
+            date.fromisoformat(target_week["week_date"]),
+            record_type=target_week.get("record_type", "delivery")
         )
 
         # Compute summary stats
@@ -229,6 +253,46 @@ class NightwatchWeek(View):
             "total_spend": total_spend,
             "total_margin": total_margin,
             "line_count": len(lines),
+        }
+        return render(request, self.template_name, context)
+
+
+# ---------------------------------------------------------------------------
+# Popular Series — ordered vs sold, over-order flags
+# ---------------------------------------------------------------------------
+
+@method_decorator(staff_member_required, name="dispatch")
+@method_decorator(xframe_options_sameorigin, name="dispatch")
+class NightwatchSeries(View):
+    template_name = "nightwatch/series.html"
+
+    def get(self, request):
+        _ensure_db_tables()
+        
+        # Get date range from query parameters or default to last 8 weeks
+        start_date = request.GET.get("start_date")
+        end_date = request.GET.get("end_date")
+        
+        if not start_date:
+            start_date = (date.today().replace(day=1) - date.today().replace(day=1).weekday()).isoformat()
+        if not end_date:
+            end_date = date.today().isoformat()
+            
+        try:
+            start_date = date.fromisoformat(start_date)
+            end_date = date.fromisoformat(end_date)
+        except ValueError:
+            # If dates are invalid, use default range
+            start_date = (date.today().replace(day=1) - date.today().replace(day=1).weekday())
+            end_date = date.today()
+            
+        series_performance = get_series_performance(start_date, end_date)
+        
+        context = {
+            "title": "Nightwatch — Popular Series",
+            "series_performance": series_performance,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
         }
         return render(request, self.template_name, context)
 
