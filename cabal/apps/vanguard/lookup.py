@@ -66,12 +66,59 @@ class LookupSinceApiView(APIView):
         else:
             filtered_ipns = date_ipns
 
-        return Response(
-            {
-                "status": "success",
-                "lookup_date": lookup_date,
-                "added_since": added_since,
-                "ipns": filtered_ipns,
-            },
-            status=status.HTTP_200_OK,
-        )
+        # Add debug info if requested
+        debug = request.data.get("debug", False)
+        response_data = {
+            "status": "success",
+            "lookup_date": lookup_date,
+            "added_since": added_since,
+            "ipns": filtered_ipns,
+        }
+        
+        if debug and added_since:
+            from django.utils import timezone
+            from datetime import timedelta
+            
+            # Get sample of creation dates for debugging
+            sample_ipns = date_ipns[:5] if len(date_ipns) > 5 else date_ipns
+            debug_info = []
+            for ipn in sample_ipns:
+                part = VanguardParser.get_inventree_part_obj(ipn)
+                creation_dt = getattr(part, "creation_date", None) or getattr(part, "updated", None)
+                
+                if creation_dt:
+                    from datetime import date as dt_date
+                    if isinstance(creation_dt, dt_date) and not isinstance(creation_dt, __import__('datetime').datetime):
+                        creation_dt = __import__('datetime').datetime(creation_dt.year, creation_dt.month, creation_dt.day)
+                    
+                    is_naive = timezone.is_naive(creation_dt)
+                    if is_naive:
+                        creation_dt_aware = timezone.make_aware(creation_dt)
+                    else:
+                        creation_dt_aware = creation_dt
+                    
+                    debug_info.append({
+                        "ipn": ipn,
+                        "creation_date_raw": str(getattr(part, 'creation_date', None)),
+                        "updated_raw": str(getattr(part, 'updated', None)),
+                        "is_naive": is_naive,
+                        "creation_dt_aware": str(creation_dt_aware),
+                    })
+            
+            # Calculate what min_datetime would be
+            stripped = str(added_since).strip()
+            if stripped.isdigit():
+                minutes_ago = int(stripped)
+                now = timezone.now()
+                min_dt = now - timedelta(minutes=minutes_ago)
+                debug_info.append({
+                    "_meta": {
+                        "timezone_now": str(now),
+                        "min_datetime_cutoff": str(min_dt),
+                        "minutes_window": minutes_ago,
+                    }
+                })
+            
+            response_data["debug"] = debug_info
+        
+        return Response(response_data, status=status.HTTP_200_OK)

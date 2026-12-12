@@ -384,6 +384,7 @@ class ListingsMixin:
             try:
                 if min_datetime is not None:
                     # Minute-based comparison
+                    logger.debug(f"IPN {ipn}: creation_dt={creation_dt}, min_datetime={min_datetime}, passes={creation_dt >= min_datetime}")
                     if creation_dt >= min_datetime:
                         filtered.append(ipn)
                 elif min_date is not None:
