@@ -110,6 +110,9 @@ PUBLISHER_REGISTRY: list[PublisherEntry] = [
         "name": "DC Comics",
         "code": "DC",
         "prefixes": ["070989", "761941"],
+        # ISBN registration elements for DC trades (Google Books publisher
+        # data is unreliable for TPBs, so we fall back on these).
+        "isbn_prefixes": ["97814012", "97817795"],
         "catId": 3,
         "catLabel": "DC Comics (DC)",
         "locId": 91,
@@ -224,11 +227,29 @@ PUBLISHER_REGISTRY: list[PublisherEntry] = [
         "locLabel": "Marvel Bin (66)",
     },
     {
+        "name": "Maverick",
+        "code": "IND",
+        "prefixes": [],
+        "catId": 22,
+        "catLabel": "Indie (IND)",
+        "locId": 82,
+        "locLabel": "Indie / Studio Boxes (82)",
+    },
+    {
         "name": "Midnight Factory",
         "code": "MID",
         "prefixes": ["78200"],
         "catId": 22,
         "catLabel": "Midnight Factory",
+        "locId": 82,
+        "locLabel": "Indie / Studio Boxes (82)",
+    },
+    {
+        "name": "Nakama Press",
+        "code": "IND",
+        "prefixes": [],
+        "catId": 22,
+        "catLabel": "Indie (IND)",
         "locId": 82,
         "locLabel": "Indie / Studio Boxes (82)",
     },
@@ -302,6 +323,7 @@ PUBLISHER_REGISTRY: list[PublisherEntry] = [
 # -----------------------------------------------------------------
 PUBLISHER_CODES: dict[str, str] = {}
 PUBLISHER_UPC_PREFIXES: dict[str, str] = {}
+PUBLISHER_ISBN_PREFIXES: dict[str, str] = {}
 PUBLISHER_PART_CATEGORIES: dict[str, int] = {}
 
 CATEGORIES_LIST: list[dict[str, Any]] = []
@@ -320,6 +342,10 @@ for pub in PUBLISHER_REGISTRY:
     # 3. Flatten out the list of prefix strings to map right back to the code string
     for prefix in pub.get("prefixes", []):
         PUBLISHER_UPC_PREFIXES[prefix] = pub["code"]
+
+    # 3b. ISBN registration-element prefixes (trades) -> same code mapping
+    for prefix in pub.get("isbn_prefixes", []):
+        PUBLISHER_ISBN_PREFIXES[prefix] = pub["code"]
 
     # 4. Compile dynamic dictionary elements for dropdown menus without duplication
     if pub["catId"] not in seen_categories:

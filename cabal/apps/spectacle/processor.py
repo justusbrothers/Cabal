@@ -40,19 +40,31 @@ def _find_matching_variant(all_issue_variants: list, original_barcode: str):
 
 
 def _resolve_publisher_code(raw_publisher_name: str, original_barcode: str) -> str:
-    """Resolve a publisher code by name lookup, normalization, or UPC prefix."""
+    """Resolve a publisher code by name lookup, normalization, or barcode prefix."""
     pub_code = constants.PUBLISHER_CODES.get(raw_publisher_name, "UNK")
     if pub_code == "UNK":
         normalized_name = normalize_publisher_name(raw_publisher_name)
-        for known_name, code in constants.PUBLISHER_CODES.items():
-            if normalized_name in normalize_publisher_name(known_name):
-                pub_code = code
-                logger.debug(
-                    "Spectacle: Resolved publisher code via normalization map: '%s' -> %s",
-                    raw_publisher_name,
-                    pub_code,
-                )
-                break
+        # Guard against empty names: "" is contained in every string and
+        # would wrongly match the first registry entry.
+        if normalized_name:
+            for known_name, code in constants.PUBLISHER_CODES.items():
+                known_normalized = normalize_publisher_name(known_name)
+                if not known_normalized:
+                    continue
+                # Bidirectional containment so Google Books imprint variants
+                # still match (e.g. "Mad Cave Studios" vs registry
+                # "Mad Cave Comics", "Marvel Worldwide, Inc." vs "Marvel").
+                if (
+                    normalized_name in known_normalized
+                    or known_normalized in normalized_name
+                ):
+                    pub_code = code
+                    logger.debug(
+                        "Spectacle: Resolved publisher code via normalization map: '%s' -> %s",
+                        raw_publisher_name,
+                        pub_code,
+                    )
+                    break
 
     if pub_code == "UNK" and len(original_barcode) >= 6:
         for prefix in sorted(
@@ -63,6 +75,22 @@ def _resolve_publisher_code(raw_publisher_name: str, original_barcode: str) -> s
 
                 logger.debug(
                     "Spectacle: Resolved publisher code via UPC prefix '%s' -> %s",
+                    prefix,
+                    pub_code,
+                )
+
+                break
+
+    if pub_code == "UNK" and original_barcode.startswith(("978", "979")):
+        # ISBN fallback for trades: Google Books publisher data is sometimes
+        # missing or outright wrong, but the ISBN registration element is stable.
+        for prefix in sorted(
+            constants.PUBLISHER_ISBN_PREFIXES.keys(), key=len, reverse=True
+        ):
+            if original_barcode.startswith(prefix):
+                pub_code = constants.PUBLISHER_ISBN_PREFIXES[prefix]
+                logger.debug(
+                    "Spectacle: Resolved publisher code via ISBN prefix '%s' -> %s",
                     prefix,
                     pub_code,
                 )
