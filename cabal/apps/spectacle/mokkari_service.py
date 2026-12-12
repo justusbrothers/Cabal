@@ -52,9 +52,23 @@ def fetch_issue_via_mokkari(
 
         return None, [], None
 
-    mokkari_cache = (
-        SqliteCache(MOKKARI_CACHE_PATH, expire=3600) if SqliteCache else None
-    )
+    # mokkari>=5 renamed the SqliteCache TTL kwarg (`expire` -> `default_ttl`,
+    # now a timedelta). Fall back gracefully for older/newer signatures.
+    try:
+        from datetime import timedelta
+
+        mokkari_cache = (
+            SqliteCache(MOKKARI_CACHE_PATH, default_ttl=timedelta(hours=1))
+            if SqliteCache
+            else None
+        )
+    except TypeError:
+        # Older mokkari versions used `expire=<seconds>`.
+        try:
+            mokkari_cache = SqliteCache(MOKKARI_CACHE_PATH, expire=3600)
+        except TypeError:
+            logger.warning("Spectacle: Mokkari cache signature unknown; running uncached")
+            mokkari_cache = None
     api = mokkari.api(user, password, cache=mokkari_cache)
     api.timeout = 10
 
