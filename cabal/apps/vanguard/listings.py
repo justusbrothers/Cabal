@@ -30,11 +30,17 @@ class ListingsMixin:
         clean_ipn = ipn.strip()
 
         # 1. Try InvenTree ORM Query
+        #    Name-based fallbacks prefer the most recently created part so
+        #    duplicate names (re-issues with new IPNs) resolve to the newest.
         if Part is not None:
             part = (
                 Part.objects.filter(IPN__iexact=clean_ipn).first()
-                or Part.objects.filter(name__iexact=clean_ipn).first()
-                or Part.objects.filter(name__icontains=clean_ipn).first()
+                or Part.objects.filter(name__iexact=clean_ipn)
+                .order_by("-creation_date")
+                .first()
+                or Part.objects.filter(name__icontains=clean_ipn)
+                .order_by("-creation_date")
+                .first()
             )
             if part:
                 return part.name or part.description or clean_ipn

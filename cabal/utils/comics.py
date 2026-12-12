@@ -66,15 +66,19 @@ def lookup_ipns_by_comic_names(comic_names: list[str]) -> list[dict]:
             f"[Cabal Comics] Item #{index} [{raw_name}] -> Base: '{base_title}' | Cover: '{cover_designation}'"
         )
 
+        # When multiple parts share a name (e.g. re-issued books with new
+        # IPNs), prefer the most recently created part.
         if cover_designation:
             parts = Part.objects.filter(
                 Q(name__icontains=base_title) & Q(name__icontains=cover_designation)
-            )
+            ).order_by("-creation_date")
             logger.debug(
                 f"[Cabal Comics] Query type: Cover Match. Found {parts.count()} part(s)."
             )
         else:
-            parts = Part.objects.filter(name__iexact=base_title)
+            parts = (
+                Part.objects.filter(name__iexact=base_title).order_by("-creation_date")
+            )
 
             if not parts.exists():
                 logger.debug(
@@ -90,13 +94,17 @@ def lookup_ipns_by_comic_names(comic_names: list[str]) -> list[dict]:
                     | Q(name__icontains="Cover D")
                     | Q(name__icontains="Cover E")
                     | Q(name__icontains="Variant")
-                )
+                ).order_by("-creation_date")
 
                 if not parts.exists():
                     logger.debug(
                         f"[Cabal Comics] Filtered fallback failed. Broadening to icontains for '{base_title}'..."
                     )
-                    parts = Part.objects.filter(name__icontains=base_title)
+                    parts = (
+                        Part.objects.filter(name__icontains=base_title).order_by(
+                            "-creation_date"
+                        )
+                    )
 
             logger.debug(
                 f"[Cabal Comics] Final query match count for '{raw_name}': {parts.count()} part(s)."
