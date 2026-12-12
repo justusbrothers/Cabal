@@ -153,7 +153,10 @@
         const showDate = document.getElementById("showDate").value;
         if (showDate) formData.append("show_date", showDate);
 
-        fetch("{% url 'cabal:convergence-assemble' %}", {
+        // Hardcoded — template tags do not render inside static .js files.
+        const ASSEMBLE_URL = "/plugin/cabal/convergence/assemble/";
+
+        fetch(ASSEMBLE_URL, {
             method: "POST",
             body: formData,
         })
