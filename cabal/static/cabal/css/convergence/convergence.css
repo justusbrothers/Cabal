@@ -298,6 +298,11 @@
     border-color: rgba(143, 208, 255, .12);
 }
 
+/* Informational rows (sub-pulled removals) — visible but dimmed */
+.skipped-table tr.skipped-row-info td {
+    opacity: .6;
+}
+
 .btn-download {
     background: rgba(143, 208, 255, .12);
     border: 1px solid rgba(143, 208, 255, .4);

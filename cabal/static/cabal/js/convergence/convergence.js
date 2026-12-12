@@ -141,16 +141,20 @@
             addCard("Whatnot CSV", wn.items + " rows / " + wn.units + " units");
         }
 
-        // Dropped items (zero stock / not found) — surface them, don't hide them.
+        // Dropped items (zero stock / not found / sub-pulled) — surface them, don't hide them.
         const skipped = wn.skipped || [];
         if (skipped.length) {
             populateSkippedModal(skipped);
+            const needsFix = skipped.filter(function (e) { return e.reason !== "sub_pulled"; }).length;
+            const subPulled = skipped.length - needsFix;
+            let valueText = needsFix + " to fix";
+            if (subPulled) valueText += " · " + subPulled + " sub-pulled";
             const col = document.createElement("div");
             col.className = "col-6 col-md-4";
             col.innerHTML =
                 '<div class="summary-card summary-card-warning" role="button" tabindex="0">' +
                 '<div class="card-label"><i class="bi bi-exclamation-triangle-fill me-1"></i>Dropped items</div>' +
-                '<div class="card-value">' + skipped.length + " — fix stock</div>" +
+                '<div class="card-value">' + valueText + "</div>" +
                 "</div>";
             col.addEventListener("click", openSkippedModal);
             col.addEventListener("keydown", function (e) {
@@ -167,7 +171,14 @@
         quantifyResultList.innerHTML = "";
         sendToQuantifyBtn.disabled = false;
 
-        skipped.forEach(function (entry, idx) {
+        // Actionable drops first; sub-pulled removals are informational.
+        const order = { zero_stock: 0, not_found: 1 };
+        const sorted = skipped.slice().sort(function (a, b) {
+            return (order[a.reason] !== undefined ? order[a.reason] : 2)
+                 - (order[b.reason] !== undefined ? order[b.reason] : 2);
+        });
+
+        sorted.forEach(function (entry, idx) {
             const tr = document.createElement("tr");
 
             const tdIpn = document.createElement("td");
@@ -176,7 +187,10 @@
 
             const tdReason = document.createElement("td");
             const badge = document.createElement("span");
-            if (entry.reason === "zero_stock") {
+            if (entry.reason === "sub_pulled") {
+                badge.className = "badge bg-info";
+                badge.textContent = "sub pull";
+            } else if (entry.reason === "zero_stock") {
                 badge.className = "badge bg-warning text-dark";
                 badge.textContent = "zero stock";
             } else {
@@ -196,9 +210,12 @@
             input.step = "1";
             input.className = "form-control form-control-sm cosmic-input skipped-qty";
             input.dataset.index = String(idx);
-            if (entry.reason === "not_found") {
+            if (entry.reason === "not_found" || entry.reason === "sub_pulled") {
                 input.placeholder = "—";
-                input.disabled = true; // no Part to quantify against
+                input.disabled = true; // nothing to fix: no Part, or stock went to a sub box on purpose
+            }
+            if (entry.reason === "sub_pulled") {
+                tr.classList.add("skipped-row-info");
             }
             tdQty.appendChild(input);
 

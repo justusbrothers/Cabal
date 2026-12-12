@@ -365,13 +365,20 @@ class Syncroth(View):
                 filtered_export_items.append(item)
             elif not getattr(part_obj, "_is_pack_inheritance", False):
                 deduction = pull_consumption.get(ipn, 0)
+                if deduction:
+                    # Expected removal: stock went to a subscriber box.
+                    reason = "sub_pulled"
+                    detail = (
+                        f"Pulled for subscriber box \u2014 stock {base_qty} "
+                        f"\u2212 {deduction} sub-pull = 0 (expected)"
+                    )
+                else:
+                    reason = "zero_stock"
+                    detail = f"InvenTree stock is 0 \u2014 needs restock"
                 self.skipped.append({
                     "ipn": ipn,
-                    "reason": "zero_stock",
-                    "detail": (
-                        f"InvenTree stock {base_qty}" +
-                        (f", minus {deduction} sub-pull deduction = {remaining_qty}" if deduction else "")
-                    ),
+                    "reason": reason,
+                    "detail": detail,
                 })
 
         return filtered_export_items
