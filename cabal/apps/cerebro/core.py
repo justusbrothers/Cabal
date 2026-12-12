@@ -406,6 +406,59 @@ def _build_ipn_summary_sheet(writer, master_assigned_ipns):
         ws_all_ipns.column_dimensions["H"].hidden = True  # Customer Name
 
 
+def _build_rejected_sheet(writer, lunar_orders, penguin_orders, ipn_cache):
+    """Build the "🚫 Rejected" sheet listing every item that has no IPN assigned.
+
+    Only created when there is at least one rejected row (mirrors the
+    conditional "📋 All Assigned IPNs" summary sheet). Existing sheets are
+    untouched — this is an additional cross-cutting view of the TBD items.
+    """
+    rejected_rows = []
+
+    def collect(orders, code_key, code_label):
+        for item in orders.values():
+            comic_title = item.get("comic", "")
+            if get_ipn_for_comic_title(comic_title, ipn_cache) != "NO_IPN_ASSIGNED":
+                continue
+            rejected_rows.append({
+                "Qty": item.get("qty"),
+                "Comic Title": comic_title,
+                "Publisher": item.get("publisher"),
+                "Code Type": code_label,
+                "Lunar Code / UPC": item.get(code_key),
+                "FOC Date": item.get("focDate"),
+                "Customer Name(s)": ", ".join(item.get("customers", {}).keys()),
+                "Price": item.get("price", 0),
+                "Reason": "No IPN assigned — resolve before Syncroth",
+            })
+
+    collect(lunar_orders, "lunar", "Lunar")
+    collect(penguin_orders, "upc", "UPC / ISBN")
+
+    if not rejected_rows:
+        return
+
+    df_rejected = pd.DataFrame(rejected_rows)
+    sheet_name = "🚫 Rejected"
+    df_rejected.to_excel(writer, sheet_name=sheet_name, startrow=0, index=False)
+    ws_rejected = writer.sheets[sheet_name]
+
+    for r in range(2, 2 + len(rejected_rows)):
+        ws_rejected.cell(row=r, column=8).number_format = '"$"#,##0.00'
+
+    max_r = 1 + len(rejected_rows)
+    create_excel_table(
+        ws_rejected,
+        "Master_Rejected_Items",
+        start_row=1,
+        max_row=max_r,
+        max_col=9,
+    )
+    apply_fluffy_row_formatting(
+        ws_rejected, start_row=1, max_row=max_r, max_col=9, price_col=8
+    )
+
+
 def _autofit_columns(writer):
     """Auto-fit column widths nicely and spacious across all sheets."""
     for sheet in writer.sheets.values():
@@ -478,7 +531,10 @@ def generate_excel(request):
         # --- 4. All Assigned IPNs Master Summary Sheet ---
         _build_ipn_summary_sheet(writer, master_assigned_ipns)
 
-        # --- 5. Auto-fit column widths nicely and spacious across all sheets ---
+        # --- 5. Rejected Items (No IPN Assigned) Sheet ---
+        _build_rejected_sheet(writer, lunar_orders, penguin_orders, ipn_cache)
+
+        # --- 6. Auto-fit column widths nicely and spacious across all sheets ---
         _autofit_columns(writer)
 
     return _build_download_response(output)

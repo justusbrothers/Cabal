@@ -90,6 +90,8 @@ def main():
     names = list(sheets.keys())
     for expected in ["🌕 Lunar Orders", "🐧 Penguin Orders", "Arik (1)", "📋 All Assigned IPNs"]:
         assert expected in names, f"Missing sheet {expected!r} in {names}"
+    # Everything resolved -> no Rejected sheet.
+    assert "🚫 Rejected" not in names, names
 
     cust = sheets["Arik (1)"]
     ipn_col = [c for c in cust.columns if "IPN" in str(c)][0]
@@ -109,6 +111,44 @@ def main():
     assert "Arik (1)" not in sheets2, list(sheets2.keys())
     assert "Arik (0,1)" in sheets2, list(sheets2.keys())
     assert "📋 All Assigned IPNs" not in sheets2, list(sheets2.keys())
+
+    # 5. Items without an IPN land on the 🚫 Rejected sheet (Lunar + Penguin).
+    reject_payload = {
+        "parsedCustomers": {},
+        "lunarOrders": {
+            "L1": {"comic": "Batman 1", "publisher": "DC", "lunar": "L1",
+                   "qty": 2, "price": 4.99, "focDate": "2026-01-01",
+                   "customers": {"OG01": 2}},
+            "L2": {"comic": "Robin 1", "publisher": "DC", "lunar": "L2",
+                   "qty": 1, "price": 3.99, "focDate": "2026-01-01",
+                   "customers": {"OG01": 1}},
+        },
+        "penguinOrders": {
+            "U1": {"comic": "Book A", "publisher": "PRH", "upc": "9780000000001",
+                   "qty": 1, "price": 9.99, "focDate": "",
+                   "customers": {"OG01": 1}},
+        },
+    }
+
+    def fake_lookup(title, cache=None):
+        return FAKE_IPN if title == "Robin 1" else "NO_IPN_ASSIGNED"
+
+    with mock.patch.object(
+        cerebro_core, "get_ipn_for_comic_title", side_effect=fake_lookup
+    ):
+        resp3 = cerebro_core.generate_excel(make_req("POST", reject_payload))
+    assert resp3.status_code == 200, resp3.status_code
+    sheets3 = pd.read_excel(io.BytesIO(resp3.content), sheet_name=None)
+    names3 = list(sheets3.keys())
+    assert "🚫 Rejected" in names3, names3
+    rej = sheets3["🚫 Rejected"]
+    rej_titles = rej["Comic Title"].astype(str).tolist()
+    assert sorted(rej_titles) == ["Batman 1", "Book A"], rej_titles
+    batman_row = rej.loc[rej["Comic Title"] == "Batman 1"].iloc[0]
+    assert str(batman_row["Lunar Code / UPC"]) == "L1"
+    assert str(batman_row["Customer Name(s)"]) == "OG01"
+    book_row = rej.loc[rej["Comic Title"] == "Book A"].iloc[0]
+    assert str(book_row["Code Type"]) == "UPC / ISBN"
 
     print("OK: test_cerebro_code")
 
