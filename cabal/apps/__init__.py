@@ -2,7 +2,7 @@
 
 from .avisia import Avisia, clear_customers, get_customers, upload_customers
 from .cerebro import Cerebro, generate_excel
-from .convergence import Convergence, assemble
+from .convergence import Convergence, assemble, quantify_skipped
 from .dewey import Dewey
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
@@ -28,6 +28,7 @@ __all__ = [
     "Cerebro",
     "Convergence",
     "assemble",
+    "quantify_skipped",
     "clear_customers",
     "Dewey",
     "Forge",
