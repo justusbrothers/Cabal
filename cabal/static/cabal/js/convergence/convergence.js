@@ -130,6 +130,10 @@
         if (sy.combined !== undefined) {
             addCard("Syncroth IPNs", sy.combined + " (" + sy.regulars + " reg + " + sy.subs + " sub)");
         }
+        const wn = summary.whatnot || {};
+        if (wn.items !== undefined) {
+            addCard("Whatnot CSV", wn.items + " rows / " + wn.units + " units");
+        }
     }
 
     // ---- assemble submit ----

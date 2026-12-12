@@ -3,7 +3,7 @@
 
 Upload a zip of shipment CSVs + the Comic Geeks sub-pulls CSV, hit ASSEMBLE,
 and get back a results zip (category workbooks, filtered sub-orders workbook,
-combined syncroth IPN list, and reports).
+combined syncroth IPN list, Whatnot upload CSV, and reports).
 """
 
 import json

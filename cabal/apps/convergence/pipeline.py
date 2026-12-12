@@ -9,6 +9,8 @@ Stages (all reuse the verified tools/ scripts as the single source of truth):
                  (tools/sub_pull_helper.py + cabal.apps.cerebro.core)
   3. syncroth  — Vanguard date lookup + sub excel assigned IPNs combined into
                  one de-duped list (cabal.apps.vanguard + tools/syncroth_readier.py)
+  4. whatnot   — run the combined IPN list through Syncroth's Whatnot parser
+                 in-process and emit the upload CSV (cabal.apps.syncroth)
 
 The orchestrator extracts an uploaded zip, classifies files by name pattern,
 runs the stages against a scratch Orders-style tree, and returns a results
@@ -253,6 +255,80 @@ def stage_syncroth(work_dir, iso_date):
     }
 
 
+# ------------------------------------------------------- stage 4: whatnot export
+
+class _FakeSyncrothRequest:
+    """Minimal request shim so Syncroth's Whatnot parser can run in-process."""
+
+    method = "POST"
+
+    def __init__(self, post):
+        self.POST = post
+        self.GET = {}
+        self.session = {}
+        self.headers = {}
+
+
+def stage_whatnot_export(work_dir, iso_date):
+    """Combined IPN list -> Syncroth Whatnot parser -> upload CSV.
+
+    Mirrors the Syncroth scan form's CSV export path (parser=whatnot,
+    Auction listing) with the show-date 'In Stock' suffix baked in.
+    """
+    import csv as _csv
+
+    from cabal.apps.syncroth.core import Syncroth
+    from cabal.apps.syncroth.helpers import format_date_str
+    from cabal.apps.syncroth.parsers import build_whatnot_data_file
+
+    txt_path = os.path.join(work_dir, f"{iso_date}_syncroth_ipns.txt")
+    if not os.path.isfile(txt_path):
+        raise PipelineError("combined IPN list missing — stage 3 did not produce it")
+    with open(txt_path, encoding="utf-8") as fh:
+        ipn_text = fh.read().strip()
+    if not ipn_text:
+        raise PipelineError("combined IPN list is empty")
+
+    suffix = f"[In Stock: {format_date_str(iso_date)}]"
+    fake_request = _FakeSyncrothRequest({
+        "parser": "whatnot",
+        "ebay_listing_type": "FixedPriceItem",
+        "whatnot_listing_type": "Auction",
+        "whatnot_custom_suffix": suffix,
+        "ipn_list": ipn_text,
+    })
+
+    view = Syncroth()
+    export_items = view.process_ipn_list(ipn_text)
+    if not export_items:
+        raise PipelineError("Syncroth matched 0 IPNs — nothing to export")
+
+    csv_text = build_whatnot_data_file(
+        export_items,
+        request=fake_request,
+        whatnot_listing_type="Auction",
+    )
+
+    rows = list(_csv.reader(io.StringIO(csv_text)))
+    body_rows = rows[1:] if rows else []
+    units = 0
+    for row in body_rows:
+        try:
+            units += int(row[4])
+        except (IndexError, ValueError):
+            pass
+
+    csv_path = os.path.join(work_dir, f"{iso_date}_whatnot_upload.csv")
+    with open(csv_path, "w", encoding="utf-8-sig", newline="") as fh:
+        fh.write(csv_text)
+
+    return {
+        "items": len(body_rows),
+        "units": units,
+        "suffix": suffix,
+    }
+
+
 # ---------------------------------------------------------------- orchestrator
 
 def run_pipeline(zip_bytes, show_date=None):
@@ -295,6 +371,7 @@ def run_pipeline(zip_bytes, show_date=None):
         iso_date = massage_summary["show_date"]
         subpull_summary = stage_subpull(work_dir)
         syncroth_summary = stage_syncroth(work_dir, iso_date)
+        whatnot_summary = stage_whatnot_export(work_dir, iso_date)
 
         summary = {
             "show_date": iso_date,
@@ -302,6 +379,7 @@ def run_pipeline(zip_bytes, show_date=None):
             "massage": massage_summary["categories"],
             "subpull": subpull_summary,
             "syncroth": syncroth_summary,
+            "whatnot": whatnot_summary,
         }
 
         # Bundle everything except the raw uploads into a results zip.
