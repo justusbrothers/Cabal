@@ -7,6 +7,7 @@ from .apps import (
     AttachPartImage,
     Avisia,
     Cerebro,
+    Convergence,
     Dewey,
     Forge,
     LookupPacksApiView,
@@ -26,6 +27,7 @@ from .apps import (
     Syncroth,
     Vanguard,
     WeeklyReportPDFView,
+    assemble,  # Convergence
     clear_customers,
     generate_excel,  # Cerebro
     get_customers,
@@ -45,6 +47,8 @@ urlpatterns = [
     path("avisia/", Avisia.as_view(), name="avisia"),
     path("cerebro/", Cerebro, name="cerebro"),
     path("cerebro/generate-excel/", generate_excel, name="generate_excel"),
+    path("convergence/", Convergence.as_view(), name="convergence"),
+    path("convergence/assemble/", assemble, name="convergence-assemble"),
     path("dewey/", Dewey.as_view(), name="dewey"),
     path("forge/", Forge, name="forge"),
     path("nexus/", Nexus.as_view(), name="nexus"),
