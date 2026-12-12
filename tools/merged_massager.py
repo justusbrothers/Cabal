@@ -37,9 +37,13 @@ import re
 import sys
 from datetime import date, timedelta
 
-# Add skill directory to path so we can import the existing massagers
+# Import sibling modules (massager.py / penguin_massager.py) from this
+# directory first; fall back to the skill dir for standalone CLI use.
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _TOOLS_DIR)
 SKILL_DIR = "/home/b/.lmstudio/skills/sunday-show-prep"
-sys.path.insert(0, SKILL_DIR)
+if os.path.isdir(SKILL_DIR):
+    sys.path.append(SKILL_DIR)
 
 import massager as lunar_mod
 import penguin_massager as penguin_mod
