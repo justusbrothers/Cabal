@@ -99,20 +99,23 @@ def process_csv_file(csv_file):
 
     for line in lines:
         stripped = line.strip()
+        # Tolerate fully-quoted CSV exports (e.g. Lunar massager output):
+        # match header markers against a quote-stripped probe.
+        probe = stripped.replace('"', "")
         if not header_found:
             if is_penguin and (
-                "carton #," in stripped.lower() or "isbn," in stripped.lower()
+                "carton #," in probe.lower() or "isbn," in probe.lower()
             ):
                 header_found = True
                 data_lines.append(line)
                 continue
             elif not is_penguin and (
-                stripped.startswith("Code,") or "Code,Title" in stripped
+                probe.startswith("Code,") or "Code,Title" in probe
             ):
                 header_found = True
                 data_lines.append(line)
                 continue
-            elif "Code," in stripped or "ISBN," in stripped or "Title," in stripped:
+            elif "Code," in probe or "ISBN," in probe or "Title," in probe:
                 header_found = True
                 data_lines.append(line)
                 continue
