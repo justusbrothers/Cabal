@@ -328,14 +328,37 @@ class ListingsMixin:
 
     @staticmethod
     def filter_ipns_by_creation_date(ipn_list, added_since):
-        """Filters a list of IPNs based on whether their associated part/item creation date matches or exceeds the added_since date."""
+        """Filters a list of IPNs based on whether their associated part/item creation date matches or exceeds the added_since threshold.
+
+        Accepts:
+          - A date string in YYYY-MM-DD format (filters by date >= that date)
+          - An integer string representing minutes (e.g. "30") — filters to items
+            created within the last N minutes
+        """
         if not added_since:
             return ipn_list
 
-        try:
-            min_date = datetime.strptime(added_since, "%Y-%m-%d").date()
-        except Exception:
-            return ipn_list
+        from django.utils import timezone
+
+        # Determine the cutoff threshold
+        min_datetime = None  # datetime-aware cutoff for minute-based filtering
+        min_date = None      # date-only cutoff for YYYY-MM-DD filtering
+
+        stripped = str(added_since).strip()
+
+        if stripped.isdigit():
+            # Minutes-based: "30" means last 30 minutes
+            try:
+                minutes_ago = int(stripped)
+                min_datetime = timezone.now() - datetime.timedelta(minutes=minutes_ago)
+            except (ValueError, OverflowError):
+                return ipn_list
+        else:
+            # Date-based: "2026-12-16"
+            try:
+                min_date = datetime.strptime(stripped, "%Y-%m-%d").date()
+            except Exception:
+                return ipn_list
 
         filtered = []
 
@@ -345,24 +368,29 @@ class ListingsMixin:
                 part, "updated", None
             )
 
-            if creation_dt:
-                # Handle both datetime and date objects safely
-                if isinstance(creation_dt, datetime):
-                    item_date = creation_dt.date()
-                elif isinstance(creation_dt, date):
-                    item_date = creation_dt
-                else:
-                    item_date = None
+            if not creation_dt:
+                filtered.append(ipn)
+                continue
 
-                if item_date:
-                    try:
-                        if item_date >= min_date:
-                            filtered.append(ipn)
-                    except Exception:
+            # Ensure we have a datetime for comparison
+            if isinstance(creation_dt, date) and not isinstance(creation_dt, datetime):
+                # Date-only — convert to midnight datetime
+                creation_dt = datetime(creation_dt.year, creation_dt.month, creation_dt.day)
+
+            # Make timezone-aware if needed (Django may return naive datetimes)
+            if timezone.is_naive(creation_dt):
+                creation_dt = timezone.make_aware(creation_dt)
+
+            try:
+                if min_datetime is not None:
+                    # Minute-based comparison
+                    if creation_dt >= min_datetime:
                         filtered.append(ipn)
-                else:
-                    filtered.append(ipn)
-            else:
+                elif min_date is not None:
+                    # Date-based comparison (original behavior)
+                    if creation_dt.date() >= min_date:
+                        filtered.append(ipn)
+            except Exception:
                 filtered.append(ipn)
 
         return filtered
