@@ -17,8 +17,14 @@
     const summaryCards = document.getElementById("summaryCards");
     const downloadAgain = document.getElementById("downloadAgain");
 
+    const skippedTableBody = document.getElementById("skippedTableBody");
+    const quantifyResults = document.getElementById("quantifyResults");
+    const quantifyResultList = document.getElementById("quantifyResultList");
+    const sendToQuantifyBtn = document.getElementById("sendToQuantifyBtn");
+
     let lastBlobUrl = null;
     let tickerTimer = null;
+    let skippedModal = null;
 
     const TICKER_MESSAGES = [
         "Calibrating hyperdrive…",
@@ -134,6 +140,180 @@
         if (wn.items !== undefined) {
             addCard("Whatnot CSV", wn.items + " rows / " + wn.units + " units");
         }
+
+        // Dropped items (zero stock / not found) — surface them, don't hide them.
+        const skipped = wn.skipped || [];
+        if (skipped.length) {
+            populateSkippedModal(skipped);
+            const col = document.createElement("div");
+            col.className = "col-6 col-md-4";
+            col.innerHTML =
+                '<div class="summary-card summary-card-warning" role="button" tabindex="0">' +
+                '<div class="card-label"><i class="bi bi-exclamation-triangle-fill me-1"></i>Dropped items</div>' +
+                '<div class="card-value">' + skipped.length + " — fix stock</div>" +
+                "</div>";
+            col.addEventListener("click", openSkippedModal);
+            col.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSkippedModal(); }
+            });
+            summaryCards.appendChild(col);
+        }
+    }
+
+    // ---- dropped items modal ----
+    function populateSkippedModal(skipped) {
+        skippedTableBody.innerHTML = "";
+        quantifyResults.classList.add("d-none");
+        quantifyResultList.innerHTML = "";
+        sendToQuantifyBtn.disabled = false;
+
+        skipped.forEach(function (entry, idx) {
+            const tr = document.createElement("tr");
+
+            const tdIpn = document.createElement("td");
+            tdIpn.className = "font-monospace small";
+            tdIpn.textContent = entry.ipn || "?";
+
+            const tdReason = document.createElement("td");
+            const badge = document.createElement("span");
+            if (entry.reason === "zero_stock") {
+                badge.className = "badge bg-warning text-dark";
+                badge.textContent = "zero stock";
+            } else {
+                badge.className = "badge bg-danger";
+                badge.textContent = entry.reason || "dropped";
+            }
+            tdReason.appendChild(badge);
+
+            const tdDetail = document.createElement("td");
+            tdDetail.className = "small text-secondary";
+            tdDetail.textContent = entry.detail || "";
+
+            const tdQty = document.createElement("td");
+            const input = document.createElement("input");
+            input.type = "number";
+            input.min = "0";
+            input.step = "1";
+            input.className = "form-control form-control-sm cosmic-input skipped-qty";
+            input.dataset.index = String(idx);
+            if (entry.reason === "not_found") {
+                input.placeholder = "—";
+                input.disabled = true; // no Part to quantify against
+            }
+            tdQty.appendChild(input);
+
+            tr.appendChild(tdIpn);
+            tr.appendChild(tdReason);
+            tr.appendChild(tdDetail);
+            tr.appendChild(tdQty);
+            skippedTableBody.appendChild(tr);
+        });
+    }
+
+    function openSkippedModal() {
+        if (!skippedModal && window.bootstrap) {
+            skippedModal = new bootstrap.Modal(document.getElementById("skippedModal"));
+        }
+        if (skippedModal) skippedModal.show();
+    }
+
+    function getCSRFToken() {
+        const input = document.querySelector('#assembleForm [name="csrfmiddlewaretoken"]');
+        return input ? input.value : "";
+    }
+
+    sendToQuantifyBtn.addEventListener("click", function () {
+        const items = [];
+        skippedTableBody.querySelectorAll(".skipped-qty").forEach(function (input) {
+            if (input.disabled || input.value === "") return;
+            const qty = parseInt(input.value, 10);
+            if (!Number.isFinite(qty) || qty < 0) return;
+            const row = skippedTableBody.querySelectorAll("tr")[parseInt(input.dataset.index, 10)];
+            const ipn = row ? row.querySelector("td").textContent.trim() : "";
+            if (ipn) items.push({ ipn: ipn, qty: qty });
+        });
+
+        if (!items.length) {
+            quantifyResults.classList.remove("d-none");
+            quantifyResultList.innerHTML =
+                '<li class="text-warning"><i class="bi bi-exclamation-circle me-1"></i>Enter a quantity on at least one row first.</li>';
+            return;
+        }
+
+        sendToQuantifyBtn.disabled = true;
+        quantifyResults.classList.remove("d-none");
+        quantifyResultList.innerHTML =
+            '<li class="text-secondary"><i class="bi bi-arrow-repeat me-1"></i>Warping to Quantify…</li>';
+
+        fetch("/plugin/cabal/convergence/quantify-skipped/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCSRFToken(),
+            },
+            body: JSON.stringify({ items: items }),
+        })
+            .then(function (response) {
+                return response.json().catch(function () {
+                    throw new Error("Server returned " + response.status);
+                }).then(function (data) {
+                    if (!response.ok) throw new Error(data.error || ("Server returned " + response.status));
+                    return data;
+                });
+            })
+            .then(function (result) {
+                renderQuantifyResults(result);
+            })
+            .catch(function (err) {
+                quantifyResultList.innerHTML =
+                    '<li class="text-danger"><i class="bi bi-x-circle me-1"></i>' +
+                    escapeHtml(err.message || "Quantify handoff failed") + "</li>";
+            })
+            .finally(function () {
+                sendToQuantifyBtn.disabled = false;
+            });
+    });
+
+    function renderQuantifyResults(result) {
+        quantifyResultList.innerHTML = "";
+
+        (result.preview_logs || []).forEach(function (log) {
+            const li = document.createElement("li");
+            if (log.action === "UPDATE") {
+                li.innerHTML = '<i class="bi bi-arrow-repeat me-1 text-info"></i>';
+            } else {
+                li.innerHTML = '<i class="bi bi-plus-circle me-1 text-success"></i>';
+            }
+            const strong = document.createElement("strong");
+            strong.className = "font-monospace";
+            strong.textContent = log.ipn;
+            li.appendChild(strong);
+            li.appendChild(document.createTextNode(
+                " — " + log.action + ": " + log.old_qty + " → " + log.new_qty
+            ));
+            quantifyResultList.appendChild(li);
+        });
+
+        (result.errors || []).forEach(function (msg) {
+            const li = document.createElement("li");
+            li.className = "text-warning";
+            li.innerHTML = '<i class="bi bi-exclamation-circle me-1"></i>';
+            li.appendChild(document.createTextNode(msg));
+            quantifyResultList.appendChild(li);
+        });
+
+        const summaryLi = document.createElement("li");
+        summaryLi.className = "mt-2 text-secondary";
+        summaryLi.textContent =
+            "Updated " + (result.updated_count || 0) + ", created " + (result.created_count || 0) +
+            ". Re-run Convergence to pick up the new stock.";
+        quantifyResultList.appendChild(summaryLi);
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     // ---- assemble submit ----

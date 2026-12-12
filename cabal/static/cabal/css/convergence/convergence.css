@@ -259,6 +259,45 @@
     color: #e8ecff;
 }
 
+.summary-card-warning {
+    border-color: rgba(255, 193, 84, .5);
+    cursor: pointer;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+
+.summary-card-warning:hover,
+.summary-card-warning:focus {
+    box-shadow: 0 0 12px rgba(255, 193, 84, .35);
+    transform: translateY(-1px);
+}
+
+.summary-card-warning .card-value {
+    color: #ffd27a;
+    font-size: 1.05rem;
+}
+
+/* Dropped-items modal */
+.cosmic-modal {
+    background: rgba(8, 12, 30, .96);
+    border: 1px solid rgba(143, 208, 255, .25);
+    color: #e8ecff;
+}
+
+.cosmic-modal .modal-header {
+    border-bottom-color: rgba(143, 208, 255, .2);
+}
+
+.cosmic-modal .modal-footer {
+    border-top-color: rgba(143, 208, 255, .2);
+}
+
+.skipped-table td,
+.skipped-table th {
+    background: transparent;
+    color: #e8ecff;
+    border-color: rgba(143, 208, 255, .12);
+}
+
 .btn-download {
     background: rgba(143, 208, 255, .12);
     border: 1px solid rgba(143, 208, 255, .4);

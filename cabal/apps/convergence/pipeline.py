@@ -300,6 +300,7 @@ def stage_whatnot_export(work_dir, iso_date):
 
     view = Syncroth()
     export_items = view.process_ipn_list(ipn_text)
+    skipped = list(getattr(view, "skipped", []))
     if not export_items:
         raise PipelineError("Syncroth matched 0 IPNs — nothing to export")
 
@@ -322,10 +323,23 @@ def stage_whatnot_export(work_dir, iso_date):
     with open(csv_path, "w", encoding="utf-8-sig", newline="") as fh:
         fh.write(csv_text)
 
+    # Companion report: every IPN Syncroth dropped (not found / zero stock),
+    # so nothing vanishes silently between stages.
+    skipped_path = os.path.join(work_dir, f"{iso_date}_whatnot_skipped.csv")
+    with open(skipped_path, "w", encoding="utf-8-sig", newline="") as fh:
+        writer = _csv.writer(fh)
+        writer.writerow(["IPN", "Reason", "Detail"])
+        for entry in skipped:
+            writer.writerow([entry["ipn"], entry["reason"], entry["detail"]])
+
     return {
         "items": len(body_rows),
         "units": units,
         "suffix": suffix,
+        "skipped_count": len(skipped),
+        # Cap the list so the summary response header stays small; the full
+        # list always lives in {date}_whatnot_skipped.csv inside the zip.
+        "skipped": skipped[:200],
     }
 
 

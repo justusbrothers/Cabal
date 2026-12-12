@@ -28,6 +28,7 @@ from .apps import (
     Vanguard,
     WeeklyReportPDFView,
     assemble,  # Convergence
+    quantify_skipped,  # Convergence zero-stock -> Quantify handoff
     clear_customers,
     generate_excel,  # Cerebro
     get_customers,
@@ -49,6 +50,11 @@ urlpatterns = [
     path("cerebro/generate-excel/", generate_excel, name="generate_excel"),
     path("convergence/", Convergence.as_view(), name="convergence"),
     path("convergence/assemble/", assemble, name="convergence-assemble"),
+    path(
+        "convergence/quantify-skipped/",
+        quantify_skipped,
+        name="convergence-quantify-skipped",
+    ),
     path("dewey/", Dewey.as_view(), name="dewey"),
     path("forge/", Forge, name="forge"),
     path("nexus/", Nexus.as_view(), name="nexus"),

@@ -86,6 +86,52 @@
             </div>
         </div>
     </div>
+
+    <!-- Zero-stock / dropped items modal -->
+    <div class="modal fade" id="skippedModal" tabindex="-1" aria-labelledby="skippedModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content cosmic-modal">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="skippedModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Dropped items — fix stock with Quantify
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-secondary small mb-3">
+                        These IPNs were left out of the Whatnot upload because they have no stock
+                        (or no matching part). Enter a quantity for each one you want to fix,
+                        then send them straight to Quantify.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle skipped-table">
+                            <thead>
+                                <tr>
+                                    <th>IPN</th>
+                                    <th>Reason</th>
+                                    <th>Detail</th>
+                                    <th style="width: 120px;">Qty</th>
+                                </tr>
+                            </thead>
+                            <tbody id="skippedTableBody"></tbody>
+                        </table>
+                    </div>
+                    <!-- Quantify results -->
+                    <div class="d-none mt-3" id="quantifyResults">
+                        <div class="results-title"><i class="bi bi-check-circle-fill me-2"></i>Quantify results</div>
+                        <ul class="list-unstyled small mb-0" id="quantifyResultList"></ul>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <span class="text-secondary small me-auto" id="skippedModalHint">Only rows with a quantity entered will be sent.</span>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-assemble" id="sendToQuantifyBtn">
+                        <i class="bi bi-send-fill me-2"></i>Send to Quantify
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 

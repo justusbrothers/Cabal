@@ -9,6 +9,7 @@ combined syncroth IPN list, Whatnot upload CSV, and reports).
 import json
 import urllib.parse
 
+from django.contrib.admin.views.decorators import staff_member_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils.decorators import method_decorator
@@ -65,3 +66,54 @@ def assemble(request):
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     response["X-Convergence-Summary"] = urllib.parse.quote(json.dumps(summary))
     return response
+
+
+@staff_member_required
+def quantify_skipped(request):
+    """POST JSON {items: [{ipn, qty}]} -> hand skipped IPNs to Quantify.
+
+    Builds an 'IPN,stock_qty' CSV and runs the Quantify engine in-process so
+    stock can be fixed straight from the Convergence zero-stock modal.
+    """
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "invalid JSON body"}, status=400)
+
+    items = payload.get("items") or []
+    if not isinstance(items, list) or not items:
+        return JsonResponse({"error": "no items provided"}, status=400)
+
+    lines = ["IPN,stock_qty"]
+    for item in items:
+        ipn = str(item.get("ipn") or "").strip()
+        qty = item.get("qty")
+        if not ipn:
+            continue
+        try:
+            qty_int = int(qty)
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {"error": f"invalid quantity for IPN '{ipn}'"}, status=400
+            )
+        lines.append(f"{ipn},{qty_int}")
+
+    if len(lines) == 1:
+        return JsonResponse({"error": "no valid items provided"}, status=400)
+
+    from ..quantify import run_quantify
+
+    try:
+        result = run_quantify("\n".join(lines), dry_run=False)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=422)
+    except Exception:
+        logger.exception("quantify_skipped crashed")
+        return JsonResponse(
+            {"error": "internal error — check the server logs"}, status=500
+        )
+
+    return JsonResponse(result)

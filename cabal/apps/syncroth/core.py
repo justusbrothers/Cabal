@@ -176,8 +176,14 @@ class Syncroth(View):
         return self.generate_response(request, export_items, params)
 
     def process_ipn_list(self, raw_input):
-        """Process a list of IPNs and return export items."""
+        """Process a list of IPNs and return export items.
+
+        Also records every dropped IPN in ``self.skipped`` as
+        {ipn, reason, detail} where reason is 'not_found' (no matching Part
+        in InvenTree) or 'zero_stock' (stock aggregate <= 0 after deductions).
+        """
         self.mode = "manual"
+        self.skipped = []
 
         raw_lines = [
             line.strip() for line in re.split(r"[\n\r,;\t]+", raw_input) if line.strip()
@@ -258,6 +264,11 @@ class Syncroth(View):
                     export_items.append(part)
                 except Part.DoesNotExist:
                     logger.warning(f"SKU not found: {clean_entry}")
+                    self.skipped.append({
+                        "ipn": clean_entry,
+                        "reason": "not_found",
+                        "detail": "No matching Part in InvenTree",
+                    })
                     continue
 
         # Build Virtual Custom Subscriber Packs for Whatnot Export
@@ -270,6 +281,11 @@ class Syncroth(View):
                     comp_parts.append(part_obj)
                 except Part.DoesNotExist:
                     logger.warning(f"Subscriber pack part not found for IPN: {ipn}")
+                    self.skipped.append({
+                        "ipn": ipn,
+                        "reason": "not_found",
+                        "detail": f"Component of {sub_name}'s bundle — no matching Part in InvenTree",
+                    })
 
             if comp_parts:
                 # Use a fresh, neutral base reference
@@ -347,6 +363,16 @@ class Syncroth(View):
                 part_obj.quantity = remaining_qty
 
                 filtered_export_items.append(item)
+            elif not getattr(part_obj, "_is_pack_inheritance", False):
+                deduction = pull_consumption.get(ipn, 0)
+                self.skipped.append({
+                    "ipn": ipn,
+                    "reason": "zero_stock",
+                    "detail": (
+                        f"InvenTree stock {base_qty}" +
+                        (f", minus {deduction} sub-pull deduction = {remaining_qty}" if deduction else "")
+                    ),
+                })
 
         return filtered_export_items
 
