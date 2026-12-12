@@ -3,7 +3,7 @@
 import logging
 import re
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db.models import Q, Sum
 from part.models import Part
@@ -350,7 +350,7 @@ class ListingsMixin:
             # Minutes-based: "30" means last 30 minutes
             try:
                 minutes_ago = int(stripped)
-                min_datetime = timezone.now() - datetime.timedelta(minutes=minutes_ago)
+                min_datetime = timezone.now() - timedelta(minutes=minutes_ago)
             except (ValueError, OverflowError):
                 return ipn_list
         else:
