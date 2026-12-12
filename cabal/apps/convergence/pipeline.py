@@ -11,6 +11,9 @@ Stages (all reuse the verified tools/ scripts as the single source of truth):
                  one de-duped list (cabal.apps.vanguard + tools/syncroth_readier.py)
   4. whatnot   — run the combined IPN list through Syncroth's Whatnot parser
                  in-process and emit the upload CSV (cabal.apps.syncroth)
+  5. vanguard  — split the syncroth lists back into regulars vs sub-pulls and
+                 generate Vanguard's Game Day Strategy Report PDF
+                 (cabal.apps.vanguard.pdf.generate_pdf_response)
 
 The orchestrator extracts an uploaded zip, classifies files by name pattern,
 runs the stages against a scratch Orders-style tree, and returns a results
@@ -205,7 +208,11 @@ def _guard_sys_exit(fn, *args):
 
 
 def stage_syncroth(work_dir, iso_date):
-    """Vanguard date lookup + sub excel assigned IPNs -> combined de-duped list."""
+    """Vanguard date lookup + sub excel assigned IPNs -> combined de-duped list.
+
+    Returns (summary_dict, regular_ipns, sub_lines) — the split lists feed
+    downstream stages (vanguard PDF needs them separated again).
+    """
     helper = _load_tool("syncroth_readier")
     from cabal.apps.vanguard.helpers import VanguardParser
 
@@ -248,11 +255,12 @@ def stage_syncroth(work_dir, iso_date):
         fh.write("\n## Output\n\n")
         fh.write(f"- `{txt_path}` — paste into the Syncroth scan form `ipn_list` textarea.\n")
 
-    return {
+    summary = {
         "regulars": len(regular_ipns),
         "subs": len(sub_lines),
         "combined": len(combined),
     }
+    return summary, regular_ipns, sub_lines
 
 
 # ------------------------------------------------------- stage 4: whatnot export
@@ -343,10 +351,52 @@ def stage_whatnot_export(work_dir, iso_date):
     }
 
 
+# ------------------------------------------------------- stage 5: vanguard PDF
+
+def stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines):
+    """Split syncroth lists -> Vanguard Game Day Strategy Report PDF.
+
+    Mirrors the Vanguard form's post handler: plain IPNs become title items,
+    PACK-looking IPNs go through parse_pack_entry so section 2 of the PDF can
+    list their components. Sub lines are already in "Customer:IPN" form, which
+    is exactly what calculate_sub_totals expects.
+    """
+    from cabal.apps.vanguard.helpers import VanguardParser
+    from cabal.apps.vanguard.pdf import generate_pdf_response
+    from cabal.utils import clean_text
+
+    items = []
+    for ipn in regular_ipns:
+        if "PACK" in ipn.upper():
+            pack_item = VanguardParser.parse_pack_entry(ipn)
+            if pack_item:
+                pack_item["Title"] = clean_text(pack_item.get("Title", ""))
+                items.append(pack_item)
+                continue
+        raw_title = VanguardParser.get_inventree_part_name(ipn)
+        items.append({"IPN": ipn, "Title": clean_text(raw_title), "Description": ""})
+
+    sub_pulls_raw = "\n".join(sub_lines)
+    response = generate_pdf_response(items, sub_pulls_raw)
+    pdf_bytes = getattr(response, "content", b"") or b""
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise PipelineError("Vanguard PDF generation failed — see server logs")
+
+    pdf_name = f"{iso_date}_vanguard_game_day_strategy_report.pdf"
+    with open(os.path.join(work_dir, pdf_name), "wb") as fh:
+        fh.write(pdf_bytes)
+
+    return {
+        "items": len(items),
+        "sub_pulls": len(sub_lines),
+        "pdf": pdf_name,
+    }
+
+
 # ---------------------------------------------------------------- orchestrator
 
 def run_pipeline(zip_bytes, show_date=None):
-    """Full pipeline: extract zip -> massage -> subpull -> syncroth.
+    """Full pipeline: extract zip -> massage -> subpull -> syncroth -> whatnot -> vanguard.
 
     Returns (results_zip_bytes, summary_dict). Raises PipelineError on failure.
     """
@@ -384,8 +434,9 @@ def run_pipeline(zip_bytes, show_date=None):
         massage_summary = stage_massage(work_dir, show_date)
         iso_date = massage_summary["show_date"]
         subpull_summary = stage_subpull(work_dir)
-        syncroth_summary = stage_syncroth(work_dir, iso_date)
+        syncroth_summary, regular_ipns, sub_lines = stage_syncroth(work_dir, iso_date)
         whatnot_summary = stage_whatnot_export(work_dir, iso_date)
+        vanguard_summary = stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines)
 
         summary = {
             "show_date": iso_date,
@@ -394,6 +445,7 @@ def run_pipeline(zip_bytes, show_date=None):
             "subpull": subpull_summary,
             "syncroth": syncroth_summary,
             "whatnot": whatnot_summary,
+            "vanguard": vanguard_summary,
         }
 
         # Bundle everything except the raw uploads into a results zip.

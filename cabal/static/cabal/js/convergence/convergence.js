@@ -140,6 +140,10 @@
         if (wn.items !== undefined) {
             addCard("Whatnot CSV", wn.items + " rows / " + wn.units + " units");
         }
+        const vg = summary.vanguard || {};
+        if (vg.pdf) {
+            addCard("Vanguard PDF", vg.items + " items / " + vg.sub_pulls + " sub pulls");
+        }
 
         // Dropped items (zero stock / not found / sub-pulled) — surface them, don't hide them.
         const skipped = wn.skipped || [];

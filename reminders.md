@@ -15,4 +15,4 @@
 
 - [ ] **Add a dropped/zero-stock check to the Sunday prep flow** — report which IPNs get skipped by Syncroth (not found in InvenTree or zero stock) so missing line items are visible without log spelunking.
 
-- [ ] **Connect Vanguard to the pipeline** so we get the PDF output from it as part of the flow. 😉
+- [x] ~~**Connect Vanguard to the pipeline** so we get the PDF output from it as part of the flow.~~ Done — convergence stage 5 (`stage_vanguard_pdf`) splits the syncroth lists into regulars vs sub-pulls and drops `{date}_vanguard_game_day_strategy_report.pdf` into the results zip. Deploy + run a show to confirm.
