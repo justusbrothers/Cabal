@@ -62,7 +62,7 @@ def assemble(request):
         )
 
     response = HttpResponse(zip_bytes, content_type="application/zip")
-    filename = f"convergence_{summary['show_date']}_results.zip"
+    filename = f"{summary['show_date']}-convergence-results.zip"
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     response["X-Convergence-Summary"] = urllib.parse.quote(json.dumps(summary))
     return response

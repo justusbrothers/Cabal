@@ -16,3 +16,16 @@
 - [ ] **Add a dropped/zero-stock check to the Sunday prep flow** — report which IPNs get skipped by Syncroth (not found in InvenTree or zero stock) so missing line items are visible without log spelunking.
 
 - [x] ~~**Connect Vanguard to the pipeline** so we get the PDF output from it as part of the flow.~~ Done — convergence stage 5 (`stage_vanguard_pdf`) splits the syncroth lists into regulars vs sub-pulls and drops `{date}_vanguard_game_day_strategy_report.pdf` into the results zip. Deploy + run a show to confirm.
+
+## Investigate Nexus Flow for Missing Parts
+
+### Issue Description
+Some books/variants are not getting created as InvenTree Part objects during the nexus processing flow. Specifically, items like "MIDNIGHT SPIDER-MAN #3 COVER E DERRICK CHEW MIDNIGHT GALLERY 1:25 VARIANT" don't get created at all.
+
+### Investigation Points
+- Examine the Nexus ingestion pipeline for where parts get created from convergence data
+- Check if there's a missing/failed validation or filtering step in this process
+- Look at what happens when parts are processed through Spectacle/Metron lookup and creation
+
+### Priority
+Medium - Important to understand why some items aren't being added to the system during initial processing stage.
