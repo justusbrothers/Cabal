@@ -448,12 +448,10 @@ def run_pipeline(zip_bytes, show_date=None):
             "vanguard": vanguard_summary,
         }
 
-        # Bundle everything except the raw uploads into a results zip.
+        # Bundle everything including the raw uploads into a results zip.
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             for root, _dirs, files in os.walk(work_dir):
-                if os.path.abspath(root) == os.path.abspath(ship_dir):
-                    continue  # raw inputs stay out of the results bundle
                 for name in sorted(files):
                     full = os.path.join(root, name)
                     arc = os.path.relpath(full, work_dir)
