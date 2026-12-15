@@ -1,17 +1,17 @@
-# /plugins/Cabal/cabal/urls.py
+"""
+URL patterns for the Cabal plugin.
+"""
 
-from django.urls import path
-from django.views.generic import TemplateView
+from django.urls import path, include
 
+# Import all apps from the apps package
 from .apps import (
-    AttachPartImage,
     Avisia,
     Cerebro,
     Convergence,
     Dewey,
+    Fusion,
     Forge,
-    LookupPacksApiView,
-    LookupSinceApiView,
     Nexus,
     NightwatchHub,
     NightwatchImport,
@@ -26,46 +26,74 @@ from .apps import (
     Studio,
     Syncroth,
     Vanguard,
-    WeeklyReportPDFView,
-    assemble,  # Convergence
-    quantify_skipped,  # Convergence zero-stock -> Quantify handoff
+    assemble,
     clear_customers,
-    generate_excel,  # Cerebro
     get_customers,
+    lookup_packs_api,
+    lookup_since_api,
+    move_items,
+    quantify_skipped,
     upload_customers,
-    Fusion,
+    WeeklyReportPDFView,
 )
 
-
-app_name = "cabal"
-
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="cabal/cabal.html"), name="portal"),
-    path("api/avisia/customers/", get_customers, name="avisia-get-customers"),
-    path(
-        "api/avisia/customers/upload/", upload_customers, name="avisia-upload-customers"
-    ),
-    path("api/avisia/customers/clear/", clear_customers, name="avisia-clear-customers"),
-    path("attach-image/", AttachPartImage.as_view(), name="attach-image"),
-    path("avisia/", Avisia.as_view(), name="avisia"),
-    path("cerebro/", Cerebro, name="cerebro"),
+    # Avisia
+    path("avisia/", Avisia, name="avisia"),
+    
+    # Cerebro
+    path("cerebro/", Cerebro.as_view(), name="cerebro"),
     path("cerebro/generate-excel/", generate_excel, name="generate_excel"),
+    path("cerebro/get-customers/", get_customers, name="get_customers"),
+    path("cerebro/upload-customers/", upload_customers, name="upload_customers"),
+    
+    # Convergence
     path("convergence/", Convergence.as_view(), name="convergence"),
-    path("convergence/assemble/", assemble, name="convergence-assemble"),
-    path(
-        "convergence/quantify-skipped/",
-        quantify_skipped,
-        name="convergence-quantify-skipped",
-    ),
+    path("convergence/assemble/", assemble, name="assemble"),
+    path("convergence/quantify-skipped/", quantify_skipped, name="quantify_skipped"),
+    
+    # Dewey
     path("dewey/", Dewey.as_view(), name="dewey"),
-    path("forge/", Forge, name="forge"),
-    path("nexus/", Nexus.as_view(), name="nexus"),
+    
+    # Fusion (was causing issues before)
     path("fusion/", Fusion, name="fusion"),
+    
+    # Forge
+    path("forge/", Forge, name="forge"),
+    
+    # Nexus
+    path("nexus/", Nexus.as_view(), name="nexus"),
+    
+    # Nightwatch
+    path("nightwatch/", NightwatchHub.as_view(), name="nightwatch"),
+    path("nightwatch/import/", NightwatchImport.as_view(), name="nightwatch-import"),
+    path("nightwatch/week/", NightwatchWeek.as_view(), name="nightwatch-week"),
+    path("nightwatch/lunar/", NightwatchLunar.as_view(), name="nightwatch-lunar"),
+    path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
+    path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
+    path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
+    
+    # Oracle
     path("oracle/", Oracle.as_view(), name="oracle"),
+    
+    # Quantify
     path("quantify/", Quantify.as_view(), name="quantify"),
+    
+    # Spectacle
     path("spectacle/", Spectacle.as_view(), name="spectacle"),
+    
+    # Studio  
     path("studio/", Studio.as_view(), name="studio"),
+    
+    # Syncroth
     path("syncroth/", Syncroth.as_view(), name="syncroth"),
+    path(
+        "syncroth/weekly-report-pdf/",
+        WeeklyReportPDFView.as_view(),
+        name="weekly_report_pdf",
+    ),
+    
+    # Vanguard
     path("vanguard/", Vanguard.as_view(), name="vanguard"),
     path(
         "vanguard/api/lookup-packs/",
@@ -77,17 +105,4 @@ urlpatterns = [
         LookupSinceApiView.as_view(),
         name="lookup_since_api",
     ),
-    path(
-        "syncroth/weekly-report-pdf/",
-        WeeklyReportPDFView.as_view(),
-        name="weekly_report_pdf",
-    ),
-    # Nightwatch
-    path("nightwatch/", NightwatchHub.as_view(), name="nightwatch"),
-    path("nightwatch/import/", NightwatchImport.as_view(), name="nightwatch-import"),
-    path("nightwatch/week/", NightwatchWeek.as_view(), name="nightwatch-week"),
-    path("nightwatch/lunar/", NightwatchLunar.as_view(), name="nightwatch-lunar"),
-    path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
-    path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
-    path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
 ]
