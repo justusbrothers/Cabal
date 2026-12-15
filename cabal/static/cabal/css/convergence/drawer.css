@@ -11,21 +11,20 @@
     z-index: 1000;
     border-top: 1px solid rgba(143, 208, 255, 0.3);
     margin-top: -1px; /* Cover the border */
-    height: auto;
-    min-height: 0;
-    overflow-y: visible;
-}
-
-.drawer.open {
-    transform: translateY(0);
-    visibility: visible;
-    opacity: 1;
-}
-
-.drawer.collapsed {
+    
+    /* Fix for visibility issues with transform-based sliding */
     transform: translateY(100%);
     visibility: hidden;
     opacity: 0;
+    pointer-events: none;
+}
+
+.drawer.open {
+    top: 100%;
+    transform: translateY(0);
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .drawer-header {
@@ -121,8 +120,8 @@
     width: 16px;
     left: 4px;
     bottom: 4px;
-    background-color: #bfe3ff;
-    transition: .3s;
+    background-color: white;
+    transition: .4s;
     border-radius: 50%;
 }
 

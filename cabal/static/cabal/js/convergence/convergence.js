@@ -49,19 +49,27 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Toggle drawer visibility
-    drawerToggleBtn.addEventListener("click", function () {
-        pipelineDrawer.classList.toggle("open");
-        const isOpen = pipelineDrawer.classList.contains("open");
-        drawerToggleBtn.innerHTML = isOpen ? 
-            '<i class="bi bi-x-lg me-2"></i>Hide Pipeline Steps' : 
-            '<i class="bi bi-gear me-2"></i>Configure Pipeline Steps';
-    });
+    if (drawerToggleBtn && pipelineDrawer) {
+        drawerToggleBtn.addEventListener("click", function () {
+            pipelineDrawer.classList.toggle("open");
+            const isOpen = pipelineDrawer.classList.contains("open");
+            drawerToggleBtn.innerHTML = isOpen ? 
+                '<i class="bi bi-x-lg me-2"></i>Hide Pipeline Steps' : 
+                '<i class="bi bi-gear me-2"></i>Configure Pipeline Steps';
+        });
+    } else {
+        console.warn("Drawer elements not found in DOM");
+    }
 
     // Close drawer when clicking close button
-    drawerCloseBtn.addEventListener("click", function () {
-        pipelineDrawer.classList.remove("open");
-        drawerToggleBtn.innerHTML = '<i class="bi bi-gear me-2"></i>Configure Pipeline Steps';
-    });
+    if (drawerCloseBtn && pipelineDrawer) {
+        drawerCloseBtn.addEventListener("click", function () {
+            pipelineDrawer.classList.remove("open");
+            drawerToggleBtn.innerHTML = '<i class="bi bi-gear me-2"></i>Configure Pipeline Steps';
+        });
+    } else {
+        console.warn("Drawer close button or drawer not found in DOM");
+    }
 
     // Handle file drop zone click
     dropZone.addEventListener("click", function () {
