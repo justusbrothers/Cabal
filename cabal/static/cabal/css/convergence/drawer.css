@@ -11,14 +11,21 @@
     z-index: 1000;
     border-top: 1px solid rgba(143, 208, 255, 0.3);
     margin-top: -1px; /* Cover the border */
+    height: auto;
+    min-height: 0;
+    overflow-y: visible;
 }
 
 .drawer.open {
     transform: translateY(0);
+    visibility: visible;
+    opacity: 1;
 }
 
 .drawer.collapsed {
     transform: translateY(100%);
+    visibility: hidden;
+    opacity: 0;
 }
 
 .drawer-header {
