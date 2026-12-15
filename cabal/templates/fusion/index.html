@@ -107,6 +107,40 @@
         .submit-btn:hover {
             background-color: #1a3d70;
         }
+        .result-section {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 5px;
+            background-color: #f8f9fa;
+            display: none;
+        }
+        .result-header {
+            color: #2c5aa0;
+            margin-bottom: 15px;
+        }
+        .pack-result {
+            background-color: white;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .pack-notation {
+            font-weight: bold;
+            color: #2c5aa0;
+            font-size: 1.1em;
+        }
+        .variant-list {
+            margin-top: 10px;
+        }
+        .variant-item {
+            display: inline-block;
+            background-color: #e9f7fe;
+            padding: 3px 8px;
+            border-radius: 3px;
+            margin: 2px;
+            font-size: 0.9em;
+        }
     </style>
 </head>
 <body>
@@ -142,10 +176,33 @@
             <button type="submit" class="submit-btn">Process Fusion Data</button>
         </form>
         
-        <div id="resultContainer" style="margin-top: 30px; display: none;">
-            <h2>Processing Results:</h2>
-            <pre id="results"></pre>
+        {% if result %}
+        <div id="resultContainer" class="result-section">
+            <h2 class="result-header">Processing Results:</h2>
+            <p><strong>Mode:</strong> {{ mode|title }}</p>
+            <p><strong>Total IPNs Processed:</strong> {{ ipn_count }}</p>
+            
+            {% if packs_processed %}
+                {% for pack in packs_processed %}
+                <div class="pack-result">
+                    <p><span class="pack-notation">Pack Notation:</span></p>
+                    <p>{{ pack.pack_notation }}</p>
+                    <p><span class="pack-notation">Components:</span> {{ pack.component_count }} variants</p>
+                    <p class="variant-list">
+                        {% for variant in pack.variants %}
+                            <span class="variant-item">{{ variant }}</span>
+                        {% endfor %}
+                    </p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p>No packs were generated from the input.</p>
+            {% endif %}
+            
+            <h3>Original IPNs:</h3>
+            <pre>{{ ipn_input }}</pre>
         </div>
+        {% endif %}
     </div>
 
     <script>
@@ -175,8 +232,7 @@
                 return;
             }
             
-            // Show result container
-            document.getElementById('resultContainer').style.display = 'block';
+            // Show result container (this will be handled by Django)
         });
     </script>
 </body>
