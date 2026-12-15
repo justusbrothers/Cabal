@@ -16,9 +16,10 @@ class AuthRequiredMiddleware:
 
     def __call__(self, request):
         # Only redirect if user isn't authenticated and trying to access main portal
+        # Fix: Proper grouping of logical conditions using parentheses
         if (not request.user.is_authenticated and 
-            request.path == '/' or request.path.startswith('/cabal/') or 
-            request.path.startswith('/portal')):
+            (request.path == '/' or request.path.startswith('/cabal/') or 
+             request.path.startswith('/portal'))):
             
             # Allow direct access to login page
             if not request.path.startswith('/login/'):
