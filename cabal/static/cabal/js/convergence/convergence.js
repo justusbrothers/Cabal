@@ -337,6 +337,28 @@
         return div.innerHTML;
     }
 
+    // ---- drawer toggle ----
+    const drawerToggleBtn = document.getElementById("drawerToggleBtn");
+    const pipelineDrawer = document.getElementById("pipelineDrawer");
+    const drawerCloseBtn = document.getElementById("drawerCloseBtn");
+    
+    // Toggle drawer visibility
+    function toggleDrawer() {
+        if (pipelineDrawer.classList.contains("d-none")) {
+            pipelineDrawer.classList.remove("d-none");
+            pipelineDrawer.classList.add("open");
+            drawerToggleBtn.innerHTML = "<i class=\"bi bi-x-circle me-2\"></i>Hide Pipeline Steps";
+        } else {
+            pipelineDrawer.classList.add("d-none");
+            pipelineDrawer.classList.remove("open");
+            drawerToggleBtn.innerHTML = "<i class=\"bi bi-gear me-2\"></i>Configure Pipeline Steps";
+        }
+    }
+
+    // Event listeners for drawer toggle and close
+    drawerToggleBtn.addEventListener("click", toggleDrawer);
+    drawerCloseBtn.addEventListener("click", toggleDrawer);
+
     // ---- assemble submit ----
     document.getElementById("assembleForm").addEventListener("submit", function (e) {
         e.preventDefault();
@@ -357,6 +379,15 @@
         formData.append("zipfile", zipInput.files[0]);
         const showDate = document.getElementById("showDate").value;
         if (showDate) formData.append("show_date", showDate);
+
+        // Get selected pipeline steps
+        const massagerChecked = document.getElementById("massagerToggle").checked;
+        const subpullsChecked = document.getElementById("subpullsToggle").checked;
+        const syncrothChecked = document.getElementById("syncrothToggle").checked;
+        
+        formData.append("run_massager", massagerChecked);
+        formData.append("run_subpulls", subpullsChecked);
+        formData.append("run_syncroth", syncrothChecked);
 
         // Hardcoded — template tags do not render inside static .js files.
         const ASSEMBLE_URL = "/plugin/cabal/convergence/assemble/";

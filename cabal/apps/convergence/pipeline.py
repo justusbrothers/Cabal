@@ -395,7 +395,7 @@ def stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines):
 
 # ---------------------------------------------------------------- orchestrator
 
-def run_pipeline(zip_bytes, show_date=None):
+def run_pipeline(zip_bytes, show_date=None, run_massager=True, run_subpulls=True, run_syncroth=True):
     """Full pipeline: extract zip -> massage -> subpull -> syncroth -> whatnot -> vanguard.
 
     Returns (results_zip_bytes, summary_dict). Raises PipelineError on failure.
@@ -431,19 +431,47 @@ def run_pipeline(zip_bytes, show_date=None):
         for path in subs:
             shutil.copy2(path, os.path.join(subs_dir, os.path.basename(path)))
 
-        massage_summary = stage_massage(work_dir, show_date)
-        iso_date = massage_summary["show_date"]
-        subpull_summary = stage_subpull(work_dir)
-        syncroth_summary, regular_ipns, sub_lines = stage_syncroth(work_dir, iso_date)
-        whatnot_summary = stage_whatnot_export(work_dir, iso_date)
-        vanguard_summary = stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines)
+        # Run stages based on selection
+        massage_summary = None
+        subpull_summary = None
+        syncroth_summary = None
+        regular_ipns = []
+        sub_lines = []
+        
+        if run_massager:
+            massage_summary = stage_massage(work_dir, show_date)
+            iso_date = massage_summary["show_date"]
+        else:
+            # If massager is skipped, we still need the date
+            iso_date = massage_summary["show_date"] if massage_summary else None
+            
+        if run_subpulls and (massage_summary or run_massager):
+            subpull_summary = stage_subpull(work_dir)
+        
+        if run_syncroth:
+            # If we have the date, we can proceed with syncroth
+            if iso_date is None and massage_summary:
+                iso_date = massage_summary["show_date"]
+            if iso_date:
+                syncroth_summary, regular_ipns, sub_lines = stage_syncroth(work_dir, iso_date)
+            else:
+                raise PipelineError("Cannot run Syncroth without a valid show date")
+        
+        # If we have the required data to proceed with whatnot and vanguard
+        if syncroth_summary or (run_massager and run_subpulls):
+            whatnot_summary = stage_whatnot_export(work_dir, iso_date)
+            vanguard_summary = stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines)
+        else:
+            # Set defaults for the summary if stages were skipped
+            whatnot_summary = {"items": 0, "units": 0, "suffix": "", "skipped_count": 0, "skipped": []}
+            vanguard_summary = {"items": 0, "sub_pulls": 0, "pdf": None}
 
         summary = {
             "show_date": iso_date,
             "generated": date.today().isoformat(),
-            "massage": massage_summary["categories"],
-            "subpull": subpull_summary,
-            "syncroth": syncroth_summary,
+            "massage": massage_summary["categories"] if massage_summary else {},
+            "subpull": subpull_summary if subpull_summary else {},
+            "syncroth": syncroth_summary if syncroth_summary else {},
             "whatnot": whatnot_summary,
             "vanguard": vanguard_summary,
         }

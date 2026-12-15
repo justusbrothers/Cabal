@@ -47,12 +47,52 @@
                             <input type="date" class="form-control cosmic-input" id="showDate" name="show_date">
                         </div>
 
-                        <!-- Assemble button -->
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-assemble" id="assembleBtn" disabled>
-                                <i class="bi bi-lightning-charge-fill me-2"></i>ASSEMBLE
-                            </button>
+                        <!-- Drawer toggle button -->
+                    <div class="d-grid mt-3">
+                        <button type="button" class="btn btn-outline-secondary" id="drawerToggleBtn">
+                            <i class="bi bi-gear me-2"></i>Configure Pipeline Steps
+                        </button>
+                    </div>
+
+                    <!-- Drawer with step selections -->
+                    <div class="drawer d-none mt-3" id="pipelineDrawer">
+                        <div class="drawer-header">
+                            <h5 class="drawer-title">Pipeline Step Selection</h5>
+                            <button type="button" class="close-btn" id="drawerCloseBtn">&times;</button>
                         </div>
+                        <div class="drawer-content">
+                            <div class="step-option">
+                                <label for="massagerToggle">Massager</label>
+                                <label class="slider-toggle">
+                                    <input type="checkbox" id="massagerToggle" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="step-option">
+                                <label for="subpullsToggle">Sub Pulls</label>
+                                <label class="slider-toggle">
+                                    <input type="checkbox" id="subpullsToggle" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="step-option">
+                                <label for="syncrothToggle">Syncroth IPNs</label>
+                                <label class="slider-toggle">
+                                    <input type="checkbox" id="syncrothToggle" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Assemble button -->
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn btn-assemble" id="assembleBtn" disabled>
+                            <i class="bi bi-lightning-charge-fill me-2"></i>ASSEMBLE
+                        </button>
+                    </div>
                     </form>
 
                     <!-- Status ticker -->
