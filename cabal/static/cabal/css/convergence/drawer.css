@@ -7,18 +7,18 @@
     background: rgba(16, 22, 48, 0.95);
     backdrop-filter: blur(12px);
     box-shadow: 0 8px 36px rgba(0, 0, 0, 0.5);
-    transition: top 0.3s ease;
+    transition: transform 0.3s ease;
     z-index: 1000;
     border-top: 1px solid rgba(143, 208, 255, 0.3);
     margin-top: -1px; /* Cover the border */
 }
 
 .drawer.open {
-    top: 100%;
+    transform: translateY(0);
 }
 
 .drawer.collapsed {
-    top: 100%;
+    transform: translateY(100%);
 }
 
 .drawer-header {
