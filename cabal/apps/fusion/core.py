@@ -5,25 +5,21 @@ Fusion App Core Module
 This module contains the main application logic for the Fusion app.
 """
 
-from cabal.core import BaseApp
+# Don't import BaseApp directly to avoid circular imports
+# Instead, we'll make a simple class that can be used by views
 
 
-class FusionApp(BaseApp):
+class FusionApp:
     """Main Fusion application class."""
     
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
         self.name = "fusion"
-        
-    def setup_routes(self):
-        """Setup URL routes for the fusion app."""
-        return []
         
     def get_context_data(self, **kwargs):
         """Provide context data for templates."""
-        context = super().get_context_data(**kwargs)
-        context.update({
+        context = {
             'app_name': self.name,
             'title': 'Fusion App',
-        })
+        }
+        context.update(kwargs)
         return context
