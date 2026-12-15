@@ -35,6 +35,11 @@ from .apps import (
     upload_customers,
 )
 
+# Webhook app for live show notifications
+from .apps.webhook import views as webhook_views
+
+
+
 app_name = "cabal"
 
 urlpatterns = [
@@ -87,4 +92,6 @@ urlpatterns = [
     path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
     path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
     path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
+    # Webhook for show live notifications
+    path("webhook/show-live/", webhook_views.webhook_show_live, name="show_live_webhook"),
 ]
