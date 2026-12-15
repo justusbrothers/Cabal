@@ -44,9 +44,13 @@ def process_fusion_data(data):
     }
     
     # Handle PACK logic when in pack mode
+    print(f"DEBUG: Processing {len(ipn_lines)} IPNs in mode '{mode}'")
     if mode == 'pack' and ipn_lines:
         processed_pack = process_pack_logic(ipn_lines)
+        print(f"DEBUG: Processed pack result: {processed_pack}")
         result.update(processed_pack)
+    else:
+        print("DEBUG: Not processing pack logic")
         
     # Add some basic processing based on mode for demonstration
     if mode == 'series':

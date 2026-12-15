@@ -112,7 +112,7 @@
             padding: 20px;
             border-radius: 5px;
             background-color: #f8f9fa;
-            display: none;
+            /*display: none;*/
         }
         .result-header {
             color: #2c5aa0;
@@ -147,7 +147,7 @@
     <div class="container">
         <h1>Fusion App - PACK/SERIES Selector</h1>
         
-        <form id="fusionForm" method="POST">
+        <form method="POST">
             {% csrf_token %}
             
             <div class="mode-indicator">
@@ -216,23 +216,6 @@
             } else {
                 currentMode.textContent = 'PACK';
             }
-        });
-        
-        // Handle form submission
-        document.getElementById('fusionForm').addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const ipnInput = document.getElementById('ipnInput').value;
-            const mode = toggle.checked ? 'series' : 'pack';
-            
-            // Simple validation
-            if (!ipnInput.trim()) {
-                alert('Please enter some IPNs to process');
-                return;
-            }
-            
-            // Show result container (this will be handled by Django)
         });
     </script>
 </body>
