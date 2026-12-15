@@ -33,6 +33,7 @@ from .apps import (
     generate_excel,  # Cerebro
     get_customers,
     upload_customers,
+    Fusion,
 )
 
 
