@@ -34,12 +34,16 @@ from .apps import (
     get_customers,
     upload_customers,
 )
+from .cabal.views import login_view, logout_view
 
 
 app_name = "cabal"
 
 urlpatterns = [
     path("", TemplateView.as_view(template_name="cabal/cabal.html"), name="portal"),
+    # Authentication URLs
+    path("login/", login_view, name="login"),
+    path("logout/", logout_view, name="logout"),
     path("api/avisia/customers/", get_customers, name="avisia-get-customers"),
     path(
         "api/avisia/customers/upload/", upload_customers, name="avisia-upload-customers"

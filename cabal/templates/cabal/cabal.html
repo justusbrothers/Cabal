@@ -75,44 +75,70 @@
         </ul>
     </div>
 
-    <!-- Appearance & Theme Settings Dropdown -->
-    <div class="dropdown d-flex align-items-center pe-2 ms-auto">
-        <button class="btn btn-link text-secondary p-1 text-decoration-none border-0" 
-                type="button" 
-                id="appearanceDropdown" 
-                data-bs-toggle="dropdown" 
-                data-bs-auto-close="outside" 
-                aria-expanded="false" 
-                title="Appearance Settings">
-            <i class="bi bi-palette-fill fs-5"></i>
-        </button>
+    <!-- Authentication and Appearance Settings -->
+    <div class="d-flex align-items-center gap-2 ms-auto">
+        <!-- Authentication Button -->
+        {% if user.is_authenticated %}
+        <div class="dropdown d-flex align-items-center pe-2">
+            <button class="btn btn-link text-secondary p-1 text-decoration-none border-0" 
+                    type="button" 
+                    id="userDropdown" 
+                    data-bs-toggle="dropdown" 
+                    aria-expanded="false" 
+                    title="User Settings">
+                <i class="bi bi-person-circle fs-5"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow p-3" aria-labelledby="userDropdown">
+                <li><span class="dropdown-item-text">Welcome, {{ user.username }}!</span></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{% url 'cabal:logout' %}">Logout</a></li>
+            </ul>
+        </div>
+        {% else %}
+        <div class="pe-2">
+            <a href="{% url 'cabal:login' %}" class="btn btn-outline-primary btn-sm">Login</a>
+        </div>
+        {% endif %}
 
-        <ul class="dropdown-menu dropdown-menu-end shadow p-3" aria-labelledby="appearanceDropdown" style="min-width: 220px;">
-            <!-- Theme Mode Section -->
-            <li><h6 class="dropdown-header px-0 text-uppercase fw-bold text-muted style-header">Theme</h6></li>
-            <li class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small d-flex align-items-center gap-2">
-                    <i class="bi bi-sun-fill text-warning"></i>
-                    <span>Dark Mode</span>
-                </span>
-                <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" role="switch" id="themeToggle" style="cursor: pointer;">
-                </div>
-            </li>
+        <!-- Appearance & Theme Settings Dropdown -->
+        <div class="dropdown d-flex align-items-center pe-2">
+            <button class="btn btn-link text-secondary p-1 text-decoration-none border-0" 
+                    type="button" 
+                    id="appearanceDropdown" 
+                    data-bs-toggle="dropdown" 
+                    data-bs-auto-close="outside" 
+                    aria-expanded="false" 
+                    title="Appearance Settings">
+                <i class="bi bi-palette-fill fs-5"></i>
+            </button>
 
-            <li><hr class="dropdown-divider"></li>
+            <ul class="dropdown-menu dropdown-menu-end shadow p-3" aria-labelledby="appearanceDropdown" style="min-width: 220px;">
+                <!-- Theme Mode Section -->
+                <li><h6 class="dropdown-header px-0 text-uppercase fw-bold text-muted style-header">Theme</h6></li>
+                <li class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="small d-flex align-items-center gap-2">
+                        <i class="bi bi-sun-fill text-warning"></i>
+                        <span>Dark Mode</span>
+                    </span>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="themeToggle" style="cursor: pointer;">
+                    </div>
+                </li>
 
-            <!-- Accent Color Section -->
-            <li><h6 class="dropdown-header px-0 text-uppercase fw-bold text-muted style-header">Accent Color</h6></li>
-            <li>
-                <div class="d-flex gap-2 justify-content-between pt-1" id="accentPicker">
-                    <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm active" data-accent="red" style="width: 26px; height: 26px; background-color: #dc3545;" title="Red (Default)"></button>
-                    <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="green" style="width: 26px; height: 26px; background-color: #198754;" title="Green"></button>
-                    <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="blue" style="width: 26px; height: 26px; background-color: #0d6efd;" title="Blue"></button>
-                    <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="orange" style="width: 26px; height: 26px; background-color: #fd7e14;" title="Orange"></button>
-                </div>
-            </li>
-        </ul>
+                <li><hr class="dropdown-divider"></li>
+
+                <!-- Accent Color Section -->
+                <li><h6 class="dropdown-header px-0 text-uppercase fw-bold text-muted style-header">Accent Color</h6></li>
+                <li>
+                    <div class="d-flex gap-2 justify-content-between pt-1" id="accentPicker">
+                        <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm active" data-accent="red" style="width: 26px; height: 26px; background-color: #dc3545;" title="Red (Default)"></button>
+                        <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="green" style="width: 26px; height: 26px; background-color: #198754;" title="Green"></button>
+                        <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="blue" style="width: 26px; height: 26px; background-color: #0d6efd;" title="Blue"></button>
+                        <button type="button" class="btn btn-sm accent-option p-0 rounded-circle border border-2 border-white shadow-sm" data-accent="orange" style="width: 26px; height: 26px; background-color: #fd7e14;" title="Orange"></button>
+                    </div>
+                </li>
+            </ul>
+        </div>
     </div>
 </header>
 
