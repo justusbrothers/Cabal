@@ -29,3 +29,5 @@ Some books/variants are not getting created as InvenTree Part objects during the
 
 ### Priority
 Medium - Important to understand why some items aren't being added to the system during initial processing stage.
+
+- [ ] **Add check for missing parts** in the convergence process to ensure all expected books are properly included and tracked in the final output
