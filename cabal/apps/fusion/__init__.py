@@ -1,7 +1,3 @@
 # /plugins/Cabal/cabal/apps/fusion/__init__.py
 
-from .core import FusionApp
-
-__all__ = [
-    "FusionApp",
-]
+# Empty for now - imports handled in main apps/__init__.py

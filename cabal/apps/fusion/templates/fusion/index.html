@@ -37,6 +37,14 @@
             border-radius: 5px;
             border-left: 4px solid #2c5aa0;
         }
+        .status {
+            text-align: center;
+            padding: 15px;
+            background-color: #d4edda;
+            color: #155724;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
     </style>
 </head>
 <body>
@@ -47,6 +55,10 @@
             <p>Welcome to the Fusion application! This is a placeholder page demonstrating the basic structure.</p>
             
             <p>The fusion app combines different elements and functionalities into one unified experience.</p>
+            
+            <div class="status">
+                <strong>Status:</strong> Functional - Ready for integration
+            </div>
         </div>
         
         <h2>Features:</h2>
@@ -59,6 +71,9 @@
         
         <div style="text-align: center; margin-top: 30px;">
             <p>This is a basic template that can be extended with more complex functionality.</p>
+            
+            <h3>Fusion Data Processing Demo</h3>
+            <p>Current Fusion App Status: <strong>{{ app_name }}</strong></p>
         </div>
     </div>
 </body>
