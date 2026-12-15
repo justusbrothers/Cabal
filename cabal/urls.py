@@ -34,13 +34,13 @@ from .apps import (
     get_customers,
     upload_customers,
 )
-from .cabal.views import login_view, logout_view
+from .cabal.views import login_view, logout_view, CabalView
 
 
 app_name = "cabal"
 
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="cabal/cabal.html"), name="portal"),
+    path("", CabalView.as_view(), name="portal"),
     # Authentication URLs
     path("login/", login_view, name="login"),
     path("logout/", logout_view, name="logout"),

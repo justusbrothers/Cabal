@@ -6,6 +6,13 @@
 {% block extra_css %}{% endblock %}
 
 {% block content %}
+<div class="d-flex justify-content-end mb-3">
+    {% if user.is_authenticated %}
+        <a href="/plugin/cabal/logout/" class="btn btn-outline-secondary">Logout</a>
+    {% else %}
+        <a href="/plugin/cabal/login/" class="btn btn-primary">Login</a>
+    {% endif %}
+</div>
 <header class="portal-header d-flex align-items-stretch justify-content-between px-3 border-bottom" style="height: 52px;">
     <div class="d-flex align-items-center gap-4 h-100">
         <!-- Title vertically centered -->
