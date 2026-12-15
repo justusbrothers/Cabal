@@ -5,6 +5,7 @@ Fusion App Views
 This module contains the view classes for the Fusion app.
 """
 
+from django.shortcuts import render
 from cabal.views import BaseView
 
 

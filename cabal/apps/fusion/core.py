@@ -17,11 +17,7 @@ class FusionApp(BaseApp):
         
     def setup_routes(self):
         """Setup URL routes for the fusion app."""
-        from . import views
-        return [
-            # Add your URL patterns here
-            # Example: (r'/fusion/', views.FusionView),
-        ]
+        return []
         
     def get_context_data(self, **kwargs):
         """Provide context data for templates."""

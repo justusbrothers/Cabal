@@ -4,6 +4,7 @@ from .avisia import Avisia, clear_customers, get_customers, upload_customers
 from .cerebro import Cerebro, generate_excel
 from .convergence import Convergence, assemble, quantify_skipped
 from .dewey import Dewey
+from .fusion.core import FusionApp as Fusion
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
 from .nightwatch import (
@@ -31,6 +32,7 @@ __all__ = [
     "quantify_skipped",
     "clear_customers",
     "Dewey",
+    "Fusion",
     "Forge",
     "get_customers",
     "LookupPacksApiView",
