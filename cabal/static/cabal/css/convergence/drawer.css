@@ -114,8 +114,8 @@
     width: 16px;
     left: 4px;
     bottom: 4px;
-    background-color: white;
-    transition: .4s;
+    background-color: #bfe3ff;
+    transition: .3s;
     border-radius: 50%;
 }
 
@@ -125,8 +125,4 @@ input:checked + .slider {
 
 input:checked + .slider:before {
     transform: translateX(26px);
-}
-/* DEBUG: Drawer CSS loaded successfully */
-.drawer {
-    border: 5px solid red !important;
 }
