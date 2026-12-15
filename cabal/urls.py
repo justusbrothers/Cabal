@@ -60,7 +60,7 @@ urlpatterns = [
     path("dewey/", Dewey.as_view(), name="dewey"),
     path("forge/", Forge, name="forge"),
     path("nexus/", Nexus.as_view(), name="nexus"),
-    path("fusion/", fusion_view, name="fusion"),
+    path("fusion/", Fusion, name="fusion"),  # Changed this line to use Fusion
     path("oracle/", Oracle.as_view(), name="oracle"),
     path("quantify/", Quantify.as_view(), name="quantify"),
     path("spectacle/", Spectacle.as_view(), name="spectacle"),
@@ -90,4 +90,4 @@ urlpatterns = [
     path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
     path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
     path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
-    ]
+]
