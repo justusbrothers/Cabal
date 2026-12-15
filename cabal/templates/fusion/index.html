@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fusion App</title>
+    <title>Fusion App - PACK/SERIES Selector</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -22,59 +22,162 @@
             color: #2c5aa0;
             text-align: center;
         }
-        .content {
-            text-align: center;
-            margin: 30px 0;
+        .form-group {
+            margin-bottom: 20px;
         }
-        .feature-list {
-            list-style-type: none;
-            padding: 0;
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
         }
-        .feature-list li {
-            background-color: #e8f4fc;
-            margin: 10px 0;
-            padding: 15px;
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
             border-radius: 5px;
-            border-left: 4px solid #2c5aa0;
+            font-family: monospace;
+            resize: vertical;
         }
-        .status {
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            margin-top: 10px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #2196F3;
+        }
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        .switch-label {
+            margin-left: 10px;
+            vertical-align: middle;
+            font-weight: normal;
+        }
+        .mode-indicator {
             text-align: center;
             padding: 15px;
-            background-color: #d4edda;
-            color: #155724;
+            background-color: #e8f4fc;
+            color: #2c5aa0;
             border-radius: 5px;
             margin: 20px 0;
+            font-weight: bold;
+        }
+        .submit-btn {
+            background-color: #2c5aa0;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        .submit-btn:hover {
+            background-color: #1a3d70;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Fusion App</h1>
+        <h1>Fusion App - PACK/SERIES Selector</h1>
         
-        <div class="content">
-            <p>Welcome to the Fusion application! This is a placeholder page demonstrating the basic structure.</p>
+        <form id="fusionForm" method="POST">
+            {% csrf_token %}
             
-            <p>The fusion app combines different elements and functionalities into one unified experience.</p>
-            
-            <div class="status">
-                <strong>Status:</strong> Functional - Ready for integration
+            <div class="mode-indicator">
+                Current Mode: <span id="currentMode">PACK</span>
             </div>
-        </div>
-        
-        <h2>Features:</h2>
-        <ul class="feature-list">
-            <li><strong>Combination Engine</strong> - Merges multiple data sources</li>
-            <li><strong>Integration Hub</strong> - Connects different systems seamlessly</li>
-            <li><strong>Unified Interface</strong> - Single point of access for all features</li>
-            <li><strong>Dynamic Fusion</strong> - Adapts to combine new elements as needed</li>
-        </ul>
-        
-        <div style="text-align: center; margin-top: 30px;">
-            <p>This is a basic template that can be extended with more complex functionality.</p>
             
-            <h3>Fusion Data Processing Demo</h3>
-            <p>Current Fusion App Status: <strong>{{ app_name }}</strong></p>
+            <div class="form-group">
+                <label for="ipnInput">Enter IPNs (one per line):</label>
+                <textarea 
+                    id="ipnInput" 
+                    name="ipn_input" 
+                    placeholder="Enter one IPN per line&#10;Example:&#10;CB_IMG_ROOKEXODUS-011&#10;CB_IMG_ROOKEXODUS-011-5PACKABCDE"
+                    required
+                ></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>Select Processing Mode:</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="modeToggle" name="processing_mode" value="series" />
+                    <span class="slider"></span>
+                </label>
+                <span class="switch-label">PACK ↔ SERIES</span>
+            </div>
+            
+            <button type="submit" class="submit-btn">Process Fusion Data</button>
+        </form>
+        
+        <div id="resultContainer" style="margin-top: 30px; display: none;">
+            <h2>Processing Results:</h2>
+            <pre id="results"></pre>
         </div>
     </div>
+
+    <script>
+        // Toggle mode switch
+        const toggle = document.getElementById('modeToggle');
+        const currentMode = document.getElementById('currentMode');
+        
+        toggle.addEventListener('change', function() {
+            if (this.checked) {
+                currentMode.textContent = 'SERIES';
+            } else {
+                currentMode.textContent = 'PACK';
+            }
+        });
+        
+        // Handle form submission
+        document.getElementById('fusionForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const ipnInput = document.getElementById('ipnInput').value;
+            const mode = toggle.checked ? 'series' : 'pack';
+            
+            // Simple validation
+            if (!ipnInput.trim()) {
+                alert('Please enter some IPNs to process');
+                return;
+            }
+            
+            // Show result container
+            document.getElementById('resultContainer').style.display = 'block';
+        });
+    </script>
 </body>
 </html>
