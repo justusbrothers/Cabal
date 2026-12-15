@@ -12,7 +12,7 @@
     border-top: 1px solid rgba(143, 208, 255, 0.3);
     margin-top: -1px; /* Cover the border */
     
-    /* Fix for visibility issues with transform-based sliding */
+    /* Make sure it's visible by default but hidden off-screen */
     transform: translateY(100%);
     visibility: hidden;
     opacity: 0;
