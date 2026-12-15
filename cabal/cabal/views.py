@@ -10,7 +10,7 @@ class CabalView(View):
     def get(self, request):
         # Check if user is authenticated or not
         if not request.user.is_authenticated:
-            return redirect(f'/login/?next={request.path}')
+            return redirect(f'/plugin/cabal/login/?next={request.path}')
         
         # User is authenticated, render the main page
         return render(request, 'cabal/cabal.html')

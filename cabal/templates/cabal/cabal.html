@@ -98,12 +98,12 @@
             <ul class="dropdown-menu dropdown-menu-end shadow p-3" aria-labelledby="userDropdown">
                 <li><span class="dropdown-item-text">Welcome, {{ user.username }}!</span></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="{% url 'cabal:logout' %}">Logout</a></li>
+                <li><a class="dropdown-item" href="/plugin/cabal/logout/">Logout</a></li>
             </ul>
         </div>
         {% else %}
         <div class="pe-2">
-            <a href="{% url 'cabal:login' %}" class="btn btn-outline-primary btn-sm">Login</a>
+            <a href="/plugin/cabal/login/" class="btn btn-outline-primary btn-sm">Login</a>
         </div>
         {% endif %}
 
