@@ -35,4 +35,4 @@ def logout_view(request):
     """Log out the user"""
     logout(request)
     # Redirect to portal after logout 
-    return HttpResponseRedirect(reverse('cabal:portal'))
+    return HttpResponseRedirect('/plugin/cabal/')
