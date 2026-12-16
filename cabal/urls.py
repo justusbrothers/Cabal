@@ -7,12 +7,24 @@ from django.urls import path, include
 # Import all apps from the apps package
 from .apps import (
     Avisia,
+    # Cerebro
     Cerebro,
+    generate_excel,
+    get_customers,
+    upload_customers,
+    # Convergence
     Convergence,
+    assemble,
+    quantify_skipped,
+    # Dewey
     Dewey,
+    # Fusion
     Fusion,
+    # Forge
     Forge,
+    # Nexus
     Nexus,
+    # Nightwatch
     NightwatchHub,
     NightwatchImport,
     NightwatchLunar,
@@ -20,20 +32,21 @@ from .apps import (
     NightwatchPenguin,
     NightwatchSeries,
     NightwatchWeek,
+    # Oracle
     Oracle,
+    # Quantify
     Quantify,
+    # Spectacle
     Spectacle,
+    # Studio
     Studio,
+    # Syncroth
     Syncroth,
+    WeeklyReportPDFView,
+    # Vanguard
     Vanguard,
-    assemble,
-    clear_customers,
-    get_customers,
     LookupPacksApiView,
     LookupSinceApiView,
-    quantify_skipped,
-    upload_customers,
-    WeeklyReportPDFView,
 )
 
 urlpatterns = [
@@ -54,7 +67,7 @@ urlpatterns = [
     # Dewey
     path("dewey/", Dewey.as_view(), name="dewey"),
     
-    # Fusion (was causing issues before)
+    # Fusion
     path("fusion/", Fusion.as_view(), name="fusion"),
     
     # Forge
@@ -66,22 +79,22 @@ urlpatterns = [
     # Nightwatch
     path("nightwatch/", NightwatchHub.as_view(), name="nightwatch"),
     path("nightwatch/import/", NightwatchImport.as_view(), name="nightwatch-import"),
-    path("nightwatch/week/", NightwatchWeek.as_view(), name="nightwatch-week"),
     path("nightwatch/lunar/", NightwatchLunar.as_view(), name="nightwatch-lunar"),
-    path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
     path("nightwatch/overlap/", NightwatchOverlap.as_view(), name="nightwatch-overlap"),
+    path("nightwatch/penguin/", NightwatchPenguin.as_view(), name="nightwatch-penguin"),
     path("nightwatch/series/", NightwatchSeries.as_view(), name="nightwatch-series"),
+    path("nightwatch/week/", NightwatchWeek.as_view(), name="nightwatch-week"),
     
     # Oracle
     path("oracle/", Oracle.as_view(), name="oracle"),
     
-    # Quantify
+
     path("quantify/", Quantify.as_view(), name="quantify"),
     
     # Spectacle
     path("spectacle/", Spectacle.as_view(), name="spectacle"),
     
-    # Studio  
+    # Studio
     path("studio/", Studio.as_view(), name="studio"),
     
     # Syncroth
