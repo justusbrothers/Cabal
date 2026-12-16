@@ -4,7 +4,7 @@ from .avisia import Avisia, clear_customers, get_customers, upload_customers
 from .cerebro import Cerebro, generate_excel
 from .convergence import Convergence, assemble, quantify_skipped
 from .dewey import Dewey
-from .fusion.views import fusion_view as Fusion
+from .fusion import Fusion
 from .forge import Forge
 from .nexus import AttachPartImage, Nexus
 from .nightwatch import (
