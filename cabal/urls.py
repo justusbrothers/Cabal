@@ -55,7 +55,7 @@ urlpatterns = [
     path("dewey/", Dewey.as_view(), name="dewey"),
     
     # Fusion (was causing issues before)
-    path("fusion/", Fusion, name="fusion"),
+    path("fusion/", Fusion.as_view(), name="fusion"),
     
     # Forge
     path("forge/", Forge, name="forge"),
