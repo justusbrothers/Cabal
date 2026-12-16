@@ -31,7 +31,6 @@ from .apps import (
     get_customers,
     LookupPacksApiView,
     LookupSinceApiView,
-    move_items,
     quantify_skipped,
     upload_customers,
     WeeklyReportPDFView,
