@@ -2,26 +2,30 @@
 URL patterns for the Cabal plugin.
 """
 
-from django.urls import path, include
+from django.urls import path
+from django.views.generic import TemplateView
 
 # Import all apps from the apps package
 from .apps import (
+    AttachPartImage,
+    # Avisia
     Avisia,
+    get_customers,
+    clear_customers
+    upload_customers,
     # Cerebro
     Cerebro,
     generate_excel,
-    get_customers,
-    upload_customers,
     # Convergence
     Convergence,
     assemble,
     quantify_skipped,
     # Dewey
     Dewey,
-    # Fusion
-    Fusion,
     # Forge
     Forge,
+    # Fusion
+    Fusion,
     # Nexus
     Nexus,
     # Nightwatch
@@ -50,14 +54,18 @@ from .apps import (
 )
 
 urlpatterns = [
+    path("", TemplateView.as_view(template_name="cabal/cabal.html"), name="portal"),
+    path("attach-image/", AttachPartImage.as_view(), name="attach-image"),
+
     # Avisia
-    path("avisia/", Avisia, name="avisia"),
+    path("avisia/", Avisia.as_view(), name="avisia"),
+    path("api/avisia/customers/", get_customers, name="avisia-get-customers"),
+    path("api/avisia/customers/clear/", clear_customers, name="avisia-clear-customers"),
+    path("api/avisia/customers/upload/", upload_customers, name="avisia-upload-customers"),
     
     # Cerebro
-    path("cerebro/", Cerebro.as_view(), name="cerebro"),
+    path("cerebro/", Cerebro, name="cerebro"),
     path("cerebro/generate-excel/", generate_excel, name="generate_excel"),
-    path("cerebro/get-customers/", get_customers, name="get_customers"),
-    path("cerebro/upload-customers/", upload_customers, name="upload_customers"),
     
     # Convergence
     path("convergence/", Convergence.as_view(), name="convergence"),
@@ -67,11 +75,11 @@ urlpatterns = [
     # Dewey
     path("dewey/", Dewey.as_view(), name="dewey"),
     
-    # Fusion
-    path("fusion/", Fusion.as_view(), name="fusion"),
-    
     # Forge
     path("forge/", Forge, name="forge"),
+
+    # Fusion
+    path("fusion/", Fusion.as_view(), name="fusion"),
     
     # Nexus
     path("nexus/", Nexus.as_view(), name="nexus"),
