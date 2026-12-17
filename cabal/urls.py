@@ -11,7 +11,7 @@ from .apps import (
     # Avisia
     Avisia,
     get_customers,
-    clear_customers
+    clear_customers,
     upload_customers,
     # Cerebro
     Cerebro,
