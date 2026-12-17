@@ -182,7 +182,23 @@
             <p><strong>Mode:</strong> {{ mode|title }}</p>
             <p><strong>Total IPNs Processed:</strong> {{ ipn_count }}</p>
             
-            {% if packs_processed %}
+            {% if mode == 'series' and series_processed %}
+                {% for bundle in series_processed %}
+                <div class="pack-result">
+                    <h3>Bundle: {{ bundle.bundle_name }}</h3>
+                    <p><span class="pack-notation">IPN:</span></p>
+                    <p>{{ bundle.ipn }}</p>
+                    <p><span class="pack-notation">Issues ({{ bundle.total_issues }} total):</span></p>
+                    <div class="variant-list">
+                        {% for issue in bundle.issues %}
+                            <span class="variant-item">#{{ issue.issue_number }} (Cover {{ issue.cover_letter }})</span>
+                        {% endfor %}
+                    </div>
+                    <p><strong>Description:</strong></p>
+                    <pre>{{ bundle.description }}</pre>
+                </div>
+                {% endfor %}
+            {% elif packs_processed %}
                 {% for pack in packs_processed %}
                 <div class="pack-result">
                     <p><span class="pack-notation">Pack Notation:</span></p>
