@@ -459,7 +459,7 @@ def run_pipeline(zip_bytes, show_date=None, run_massager=True, run_subpulls=Fals
                     iso_date = massage_summary["show_date"]
                 else:
                     try:
-                        from datetime import date
+                        # Use the global date import to avoid scoping issues
                         iso_date = (show_date or date.today().isoformat())
                     except Exception:
                         iso_date = date.today().isoformat()
