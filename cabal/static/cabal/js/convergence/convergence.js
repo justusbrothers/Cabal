@@ -4,7 +4,7 @@
 function getVersion() {
     // In a real implementation, this would fetch the version dynamically
     // For now we'll use the static value since we're not making HTTP requests here
-    return "v 0.0.1";
+    return "v 0.0.2";
 }
 
 // Populate version indicators on page load
