@@ -181,6 +181,9 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <script>window.isPenguinFile = {{ is_penguin|yesno:"true,false" }};</script>
+{# Shared Cabal config + API — loaded directly so this page works standalone (no iframe/parent needed). #}
+<script src="{% static 'plugins/cabal/cabal/js/cabal/_config.js' %}"></script>
+<script src="{% static 'plugins/cabal/cabal/js/cabal/_helpers.js' %}"></script>
 <script src="{% static 'plugins/cabal/cabal/js/nexus/_utils.js' %}"></script>
 <script src="{% static 'plugins/cabal/cabal/js/nexus/_batch_processor.js' %}"></script>
 <script src="{% static 'plugins/cabal/cabal/js/nexus/_matrix_table.js' %}"></script>

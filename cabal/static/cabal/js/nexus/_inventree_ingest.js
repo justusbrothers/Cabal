@@ -406,7 +406,10 @@ submitBtn.addEventListener('click', async function() {
     submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span> Creating...`;
 
     try {
-        const result = await window.Cabal.createInvenTreePartAndStock(structuredPayload, false, console.log);
+        // Use the shared Cabal API resolved in _utils.js (on this page it lives on the parent frame —
+        // window.Cabal is undefined inside the nexus iframe). Respect the dry-run toggle like the batch loop does.
+        const isDryRun = document.getElementById('dryRunToggle')?.checked ?? false;
+        const result = await Cabal.createInvenTreePartAndStock(structuredPayload, isDryRun, console.log);
 
         if (!result.success) {
             throw new Error(result.message || "Failed to create part and stock record.");
