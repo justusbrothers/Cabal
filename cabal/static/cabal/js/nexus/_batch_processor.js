@@ -85,21 +85,23 @@ class InvenTreeBatchProcessor {
                 const resolvedComic = lookupResult.comic_data || {};
                 const resolvedTitle = String(resolvedComic.title || title || "").trim();
 
-                // --- VARIANT FALLBACK DETECTION (metron_id matches Cover A) ---
-                // If this row is a variant cover but Metron/Spectacle handed back Cover A's data,
-                // the tell-tale sign is an identical metron_id. Halt and pop the Spectacle Edit modal.
+                // --- VARIANT FALLBACK DETECTION (unique variant data check) ---
+                // All variants of an issue share the anchor's metron_id, so that field can't tell us
+                // whether we got unique variant data. The reliable signal is membership in the
+                // `variants` array: if this row's own UPC has no entry there, Metron has no record of
+                // this cover and Spectacle fell back to anchor/Cover A data (e.g., Absolute Wonder
+                // Woman #27 Cover D — empty variant label, Cover A price & image).
                 const variantsList = Array.isArray(lookupResult.variants) ? lookupResult.variants : [];
-                const coverAEntry = variantsList[0] || null; // Backend always places the Cover A entry first
                 let expectedCoverLetter = getVariantLetterFromUPC(upc);
                 if (upc && upc.length === 17 && upc.endsWith("21") && !expectedCoverLetter) {
                     expectedCoverLetter = "B";
                 }
 
-                const resolvedMetronId = String(resolvedComic.metron_id ?? "").trim();
-                const coverAMetronId = String(coverAEntry?.metron_id ?? "").trim();
+                const normalizedRowUpc = String(upc).replace(/\D/g, "");
+                const hasUniqueVariantEntry = variantsList.some(v => String(v.upc || "").replace(/\D/g, "") === normalizedRowUpc);
 
-                if (!window.isPenguinFile && expectedCoverLetter && variantsList.length > 1 && resolvedMetronId && resolvedMetronId === coverAMetronId) {
-                    this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: Metron returned Cover A data (metron_id ${resolvedMetronId}) for a Cover ${expectedCoverLetter} scan. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
+                if (expectedCoverLetter && !hasUniqueVariantEntry) {
+                    this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: UPC ...${normalizedRowUpc.slice(-5)} (Cover ${expectedCoverLetter}) has no unique entry in the Metron variants list — Spectacle returned anchor/Cover A data. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
 
                     const modalResult = await this.pauseForVariantFallback(rowId, lookupResult, row, upc);
 
