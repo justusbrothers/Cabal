@@ -412,6 +412,12 @@ submitBtn.addEventListener('click', async function() {
             throw new Error(result.message || "Failed to create part and stock record.");
         }
 
+        // --- BATCH HALT RESUME SIGNAL ---
+        // Notify any waiting batch loop (variant fallback halt) that the user submitted this modal successfully.
+        document.dispatchEvent(new CustomEvent('nexusInvenTreePartCreated', {
+            detail: { upc: activeUPC, partPk: result.data?.part?.pk }
+        }));
+
         submitBtn.className = "btn btn-sm btn-success font-monospace";
         submitBtn.innerHTML = `✓ Saved! Modal kept open`;
 

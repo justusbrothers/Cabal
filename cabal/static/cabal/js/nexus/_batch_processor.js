@@ -85,6 +85,39 @@ class InvenTreeBatchProcessor {
                 const resolvedComic = lookupResult.comic_data || {};
                 const resolvedTitle = String(resolvedComic.title || title || "").trim();
 
+                // --- VARIANT FALLBACK DETECTION (metron_id matches Cover A) ---
+                // If this row is a variant cover but Metron/Spectacle handed back Cover A's data,
+                // the tell-tale sign is an identical metron_id. Halt and pop the Spectacle Edit modal.
+                const variantsList = Array.isArray(lookupResult.variants) ? lookupResult.variants : [];
+                const coverAEntry = variantsList[0] || null; // Backend always places the Cover A entry first
+                let expectedCoverLetter = getVariantLetterFromUPC(upc);
+                if (upc && upc.length === 17 && upc.endsWith("21") && !expectedCoverLetter) {
+                    expectedCoverLetter = "B";
+                }
+
+                const resolvedMetronId = String(resolvedComic.metron_id ?? "").trim();
+                const coverAMetronId = String(coverAEntry?.metron_id ?? "").trim();
+
+                if (!window.isPenguinFile && expectedCoverLetter && variantsList.length > 1 && resolvedMetronId && resolvedMetronId === coverAMetronId) {
+                    this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: Metron returned Cover A data (metron_id ${resolvedMetronId}) for a Cover ${expectedCoverLetter} scan. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
+
+                    const modalResult = await this.pauseForVariantFallback(rowId, lookupResult, row, upc);
+
+                    if (!modalResult || !modalResult.created) {
+                        this.logToUI(`⚠️ [WARNING] Modal closed without submission for row ${rowId}. Aborting batch.`);
+                        this.shouldStop = true;
+                        break;
+                    }
+
+                    // Row was manually ingested via the modal — record it and skip auto payload creation.
+                    const modalPayload = this.buildPayloadFromModalFields(lookupResult);
+                    this.recordSuccess(rowId, title, upc, modalPayload, modalResult.partPk);
+
+                    await Cabal.sleep(this.delayMs);
+                    this.updateProgress(index + 1, loop_length, progressBar);
+                    continue;
+                }
+
                 if (resolvedTitle.length > 100) {
                     this.logToUI(`⚠️ [WARNING] Resolved title length (${resolvedTitle.length} chars) exceeds 100 character limit. Pausing batch for user review.`);
                     
@@ -171,6 +204,79 @@ class InvenTreeBatchProcessor {
         await this.finalizeProgress(progressBar, progressContainer);
 
         console.groupEnd();
+    }
+
+    /**
+     * Opens the existing Spectacle Edit & Ingest Inventory modal (#comicScannerModal),
+     * populated with the (fallback-affected) lookup data, and halts until the user
+     * clicks its submit button and the part is successfully created.
+     *
+     * Resolves { created: true, partPk } on successful modal submission,
+     * or null if the modal was dismissed without submitting.
+     */
+    pauseForVariantFallback(rowId, lookupResult, row, upc) {
+        return new Promise((resolve) => {
+            const modalEl = document.getElementById('comicScannerModal');
+            if (!modalEl || typeof bootstrap === 'undefined') {
+                this.logToUI(`❌ [ERROR] Cannot pause for row ${rowId}: Spectacle Edit modal not found on page.`);
+                resolve(null);
+                return;
+            }
+
+            if (!scannerModal) {
+                scannerModal = new bootstrap.Modal(modalEl);
+            }
+
+            loadModalWithData(lookupResult, row, upc);
+            scannerModal.show();
+
+            let settled = false;
+            const cleanup = (resultObj) => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener('nexusInvenTreePartCreated', onCreated);
+                modalEl.removeEventListener('hidden.bs.modal', onHide);
+                resolve(resultObj);
+            };
+
+            const onCreated = (e) => cleanup({ created: true, partPk: e.detail?.partPk ?? null });
+            const onHide = () => cleanup(null); // User dismissed the modal without submitting
+
+            document.addEventListener('nexusInvenTreePartCreated', onCreated);
+            modalEl.addEventListener('hidden.bs.modal', onHide);
+        });
+    }
+
+    /**
+     * Builds a report-shaped payload from the live modal field values so rows
+     * ingested via the halted-modal path still appear correctly in the Excel export.
+     */
+    buildPayloadFromModalFields(lookupResult) {
+        const val = (id) => document.getElementById(id)?.value?.trim() || "";
+        const comic = lookupResult?.comic_data || {};
+
+        return {
+            part: {
+                name: document.getElementById('combined_title_preview')?.textContent.trim() || val('edit_title'),
+                IPN: val('edit_ipn'),
+                barcode: val('edit_upc')
+            },
+            pricing: {
+                retail_price: val('edit_price'),
+                discounted_price: val('edit_discounted_price')
+            },
+            stock: {
+                quantity: parseInt(val('edit_qty'), 10) || 1
+            },
+            metadata: {
+                publisher: comic.publisher || "",
+                series: comic.series || "",
+                issue: comic.issue || "",
+                variant: comic.variant || "",
+                store_date: comic.store_date || "",
+                metron_id: comic.metron_id || ""
+            }
+        };
     }
 
     promptForLongTitle(rowId, currentTitle) {
