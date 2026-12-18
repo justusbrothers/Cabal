@@ -148,8 +148,10 @@ document.addEventListener("DOMContentLoaded", function () {
         
         // Add checkbox states to form data for backend processing
         formData.append("massager_enabled", massagerEnabled);
-        formData.append("subpulls_enabled", subpullsEnabled);
-        formData.append("syncroth_enabled", syncrothEnabled);
+        // formData.append("subpulls_enabled", subpullsEnabled);
+        formData.append("subpulls_enabled", false);
+        // formData.append("syncroth_enabled", syncrothEnabled);
+        formData.append("syncroth_enabled", false);
 
         // Show status feed and start ticker
         statusFeed.classList.remove("d-none");
