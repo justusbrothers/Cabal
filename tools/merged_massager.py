@@ -388,24 +388,33 @@ def main():
         
         # Split by In-Store Date when we have multiple dates in the same category
         if name == "issues" and len(rows) > 0:
-            # Get all unique store dates from issues rows
-            store_dates = set(row.get("In-Store Date", "") for row in rows)
+            # Debug: check what store dates are actually present
+            store_dates = set()
+            for row in rows:
+                store_date = row.get("In-Store Date", "")
+                if store_date:
+                    store_dates.add(store_date.strip())  # Remove whitespace
+            
             # Remove empty store dates
             store_dates.discard("")
+            
+            print(f"DEBUG: Found {len(rows)} rows with store dates: {sorted(store_dates) if store_dates else 'None'}")
             
             if len(store_dates) > 1:
                 print(f"Splitting {name} by In-Store Dates: {sorted(store_dates)}")
                 # Create separate files for each store date
                 for store_date in sorted(store_dates):
-                    filtered_rows = [row for row in rows if row.get("In-Store Date", "") == store_date]
-                    # Create xlsx file name with store date
+                    filtered_rows = [row for row in rows if row.get("In-Store Date", "").strip() == store_date]
+                    # Normalize the store date to make it filename-safe
                     safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
-                    xlsx_path = os.path.join(order_dir, f"{d}_{store_date}_{name}.xlsx")
-                    csv_path = os.path.join(csv_dir, f"{d}_{store_date}_{name}.csv")
+                    # Further normalize by replacing common date formats with clean versions
+                    normalized_safe_date = safe_store_date.replace('/', '-').replace(' ', '_')
+                    xlsx_path = os.path.join(order_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
+                    csv_path = os.path.join(csv_dir, f"{d}_{normalized_safe_date}_{name}.csv")
                     write_xlsx(xlsx_path, filtered_rows)
                     write_csv(csv_path, filtered_rows)
-                    written_xlsx[f"{safe_store_date}_{name}"] = xlsx_path
-                    written_csv[f"{safe_store_date}_{name}"] = csv_path
+                    written_xlsx[f"{normalized_safe_date}_{name}"] = xlsx_path
+                    written_csv[f"{normalized_safe_date}_{name}"] = csv_path
                     units = sum(int(r.get("Qty") or 0) for r in filtered_rows)
                     n_lunar = sum(1 for r in filtered_rows if r["_source"] == "Lunar")
                     n_penguin = len(filtered_rows) - n_lunar
