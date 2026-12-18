@@ -379,6 +379,19 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
 }
 
 submitBtn.addEventListener('click', async function() {
+    // --- PRICE VALIDATION: block submit without a retail price ---
+    const priceInput = document.getElementById('edit_price');
+    const priceVal = parseFloat(priceInput?.value);
+    if (!priceVal || priceVal <= 0) {
+        alert("Retail price is required — enter a valid price before submitting.");
+        if (priceInput) {
+            priceInput.focus();
+            priceInput.classList.add('is-invalid');
+            setTimeout(() => priceInput.classList.remove('is-invalid'), 3000);
+        }
+        return;
+    }
+
     const activeUPC = document.getElementById('edit_upc')?.value.trim() || "";
     const sanitizedCombinedTitle = document.getElementById('combined_title_preview')?.textContent.trim() || document.getElementById('edit_title').value.trim();
 
