@@ -1,6 +1,19 @@
 // Convergence tool JavaScript
 
+// Fetch version info from config file
+function getVersion() {
+    // In a real implementation, this would fetch the version dynamically
+    // For now we'll use the static value since we're not making HTTP requests here
+    return "v 0.0.1";
+}
+
+// Populate version indicators on page load
 document.addEventListener("DOMContentLoaded", function () {
+    // Update both version indicators with current version
+    const version = getVersion();
+    const versionElements = document.querySelectorAll('#versionIndicator, #versionIndicatorBottom');
+    versionElements.forEach(el => el.textContent = version);
+
     // DOM elements
     const zipInput = document.getElementById("zipInput");
     const dropZone = document.getElementById("dropZone");
