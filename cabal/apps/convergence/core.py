@@ -51,12 +51,12 @@ def assemble(request):
     show_date = (request.POST.get("show_date") or "").strip() or None
 
     # Get step selection parameters
-    run_massager = request.POST.get("run_massager", "true").lower() == "true"
-    run_subpulls = request.POST.get("run_subpulls", "true").lower() == "true"
-    run_syncroth = request.POST.get("run_syncroth", "true").lower() == "true"
+    massager_enabled = request.POST.get("massager_enabled", "true").lower() == "true"
+    subpulls_enabled = request.POST.get("subpulls_enabled", "true").lower() == "true"
+    syncroth_enabled = request.POST.get("syncroth_enabled", "true").lower() == "true"
 
     try:
-        zip_bytes, summary = run_pipeline(upload.read(), show_date, run_massager, run_subpulls, run_syncroth)
+        zip_bytes, summary = run_pipeline(upload.read(), show_date, massager_enabled, subpulls_enabled, syncroth_enabled)
     except PipelineError as exc:
         logger.warning("convergence pipeline failed: %s", exc)
         return JsonResponse({"error": str(exc)}, status=422)

@@ -437,21 +437,32 @@ def run_pipeline(zip_bytes, show_date=None, run_massager=True, run_subpulls=True
         syncroth_summary = None
         regular_ipns = []
         sub_lines = []
+        iso_date = show_date
         
         if run_massager:
             massage_summary = stage_massage(work_dir, show_date)
             iso_date = massage_summary["show_date"]
-        else:
-            # If massager is skipped, we still need the date
-            iso_date = massage_summary["show_date"] if massage_summary else None
-            
-        if run_subpulls and (massage_summary or run_massager):
+        
+        if run_subpulls and massage_summary:  # Only run subpulls if massager was run
             subpull_summary = stage_subpull(work_dir)
+        elif not run_subpulls and run_massager:
+            # If massager ran but subpulls skipped, set up empty summary
+            subpull_summary = {}
+        elif run_subpulls and not run_massager:  
+            # Sub pulls without massager is problematic - skip if no data available
+            pass
         
         if run_syncroth:
             # If we have the date, we can proceed with syncroth
-            if iso_date is None and massage_summary:
-                iso_date = massage_summary["show_date"]
+            if iso_date is None:
+                if massage_summary:
+                    iso_date = massage_summary["show_date"]
+                else:
+                    try:
+                        from datetime import date
+                        iso_date = (show_date or date.today().isoformat())
+                    except Exception:
+                        iso_date = date.today().isoformat()
             if iso_date:
                 syncroth_summary, regular_ipns, sub_lines = stage_syncroth(work_dir, iso_date)
             else:
