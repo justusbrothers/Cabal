@@ -382,6 +382,7 @@ def main():
                     help="Order date: YYYY-MM-DD or MMDD (default: upcoming Wednesday)")
     ap.add_argument("--shipments", help="Explicit Shipments dir (default: <order dir>/Shipments)")
     ap.add_argument("--target-date", help="Target date to filter by for matching records (default: same as order date)")
+    ap.add_argument("--output-dir", help="Custom output directory for writing files (default: order directory)")
     args = ap.parse_args()
 
     d = normalize_date(args.date)
@@ -389,6 +390,7 @@ def main():
     
     order_dir = os.path.join(ORDERS_DIR, d)
     ship_dir = args.shipments or os.path.join(order_dir, "Shipments")
+    output_dir = args.output_dir or order_dir
     if not os.path.isdir(ship_dir):
         sys.exit(f"FATAL: no Shipments dir at {ship_dir}")
 
@@ -409,7 +411,7 @@ def main():
     for rows in buckets.values():
         rows.sort(key=lambda r: ((r.get("Title") or "").upper(), r.get("_source") or ""))
 
-    csv_dir = os.path.join(order_dir, "csv")
+    csv_dir = os.path.join(output_dir, "csv")
     os.makedirs(csv_dir, exist_ok=True)
 
     print(f"\nMerged totals for {d} (target date: {target_d}):")
@@ -453,7 +455,7 @@ def main():
                         safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
                         # Further normalize by replacing common date formats with clean versions
                         normalized_safe_date = safe_store_date.replace('/', '-').replace(' ', '_')
-                        xlsx_path = os.path.join(order_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
+                        xlsx_path = os.path.join(output_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
                         csv_path = os.path.join(csv_dir, f"{d}_{normalized_safe_date}_{name}.csv")
                         write_xlsx(xlsx_path, filtered_rows)
                         write_csv(csv_path, filtered_rows)
@@ -480,7 +482,7 @@ def main():
             
             # Now handle unmatched records for issues separately
             if len(unmatched_rows) > 0:
-                xlsx_path = os.path.join(order_dir, f"{d}_{name}_unmatched.xlsx")
+                xlsx_path = os.path.join(output_dir, f"{d}_{name}_unmatched.xlsx")
                 csv_path = os.path.join(csv_dir, f"{d}_{name}_unmatched.csv")
                 write_xlsx(xlsx_path, unmatched_rows)
                 write_csv(csv_path, unmatched_rows)
@@ -495,7 +497,7 @@ def main():
         else:
             # For other categories (hardcovers, trades, posters, bundles), write normally
             # Write matched records first
-            xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
+            xlsx_path = os.path.join(output_dir, f"{d}_{name}.xlsx")
             csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
             write_xlsx(xlsx_path, matched_rows)
             write_csv(csv_path, matched_rows)
@@ -509,7 +511,7 @@ def main():
             
             # Write unmatched records separately
             if len(unmatched_rows) > 0:
-                xlsx_path = os.path.join(order_dir, f"{d}_{name}_unmatched.xlsx")
+                xlsx_path = os.path.join(output_dir, f"{d}_{name}_unmatched.xlsx")
                 csv_path = os.path.join(csv_dir, f"{d}_{name}_unmatched.csv")
                 write_xlsx(xlsx_path, unmatched_rows)
                 write_csv(csv_path, unmatched_rows)
@@ -521,7 +523,7 @@ def main():
                 print(f"  {name} (unmatched): {len(unmatched_rows)} titles / {units} units "
                       f"({n_lunar} Lunar, {n_penguin} Penguin)")
 
-    report_path = os.path.join(order_dir, f"{d}_massage-report.md")
+    report_path = os.path.join(output_dir, f"{d}_massage-report.md")
     write_report_md(report_path, d, lunar_path, penguin_files,
                     lunar_dupes, penguin_dupes, buckets, written_xlsx, written_csv)
 
