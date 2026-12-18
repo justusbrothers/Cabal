@@ -196,6 +196,8 @@
                     </div>
                     <p><strong>Description:</strong></p>
                     <pre>{{ bundle.description }}</pre>
+                    <h3>Whatnot CSV Output:</h3>
+                    <pre>{{ bundle.whatnot_csv_output|default:"Not available" }}</pre>
                 </div>
                 {% endfor %}
             {% elif packs_processed %}

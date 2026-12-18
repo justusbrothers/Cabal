@@ -1,4 +1,8 @@
-"""
+CB_MAR_MIDNIGHTSPIDER-001
+CB_MAR_MIDNIGHTSPIDER-002B
+CB_MAR_MIDNIGHTSPIDER-003CCB_MAR_MIDNIGHTSPIDER-001
+CB_MAR_MIDNIGHTSPIDER-002B
+CB_MAR_MIDNIGHTSPIDER-003C"""
 Fusion App Core Module
 ======================
 
@@ -11,6 +15,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.shortcuts import render
+from part.models import Part
 
 
 def get_context_data(**kwargs):
@@ -241,6 +246,93 @@ def generate_series_bundle_name(series_data):
     return f"{title} Series Bundle - Issues {issues_str}"
 
 
+def generate_whatnot_csv_row(series_data, image_url=None):
+    """
+    Generate a complete whatnot CSV row from series data.
+    
+    Args:
+        series_data: Dictionary from parse_series_pack() function
+        image_url: Optional URL to cover image
+        
+    Returns:
+        String with properly formatted CSV row for Whatnot import
+    """
+    if not series_data or 'issues' not in series_data:
+        return ""
+        
+    # Get the actual part title by looking up the base IPN
+    try:
+        base_part = Part.objects.get(IPN=series_data['base_ipn'])
+        title = base_part.name
+    except Part.DoesNotExist:
+        # Fallback to previous behavior if part not found
+        title_parts = series_data['base_ipn'].split('_')
+        if len(title_parts) > 2:
+            title = ' '.join([part.capitalize() for part in title_parts[2:]]).replace('Spider', 'Spider-')
+        else:
+            title = series_data['base_ipn']
+    
+    # Generate the bundle name and description
+    bundle_name = generate_series_bundle_name(series_data)
+    description = generate_series_bundle_description(series_data)
+    
+    # Get image URLs for each issue in the series
+    image_urls = []
+    total_price = 0
+    for issue in series_data['issues']:
+        try:
+            # Look up the specific part for this issue
+            issue_ipn = f"{series_data['base_ipn']}{issue['cover_letter'].upper()}"
+            if issue['cover_letter'].upper() == 'A':
+                issue_ipn = series_data['base_ipn']  # Base issue has no letter suffix
+            
+            issue_part = Part.objects.get(IPN=issue_ipn)
+            if hasattr(issue_part, 'image') and issue_part.image:
+                image_urls.append(f"https://inventree.justusbrothers.shop{issue_part.image.url}")
+            else:
+                image_urls.append("")  # Empty if no image
+            
+            # Try to get the price from the part (if available)
+            if hasattr(issue_part, 'price') and issue_part.price:
+                try:
+                    total_price += float(issue_part.price)
+                except ValueError:
+                    pass  # Skip non-numeric prices
+        except Part.DoesNotExist:
+            image_urls.append("")  # Empty if part not found
+    
+    # Pad with empty strings to ensure we have 8 image URLs as required by whatnot format
+    while len(image_urls) < 8:
+        image_urls.append("")
+    
+    # Round price to nearest whole number (Whatnot requirement)
+    rounded_price = round(total_price)
+    formatted_price = f"{rounded_price}"
+    
+    # Create the whatnot CSV row with all required columns
+    # Based on your example format from requirements
+    csv_row = [
+        "Comics & Manga",  # Category  
+        "Modern Comics",   # Sub Category
+        f"{title} Series Bundle - Issues {series_data['total_issues']}",
+        description.replace('"', '""'),  # Description with escaped quotes 
+        "1",               # Quantity
+        "Auction",         # Type  
+        formatted_price,    # Price (summed from individual issues)
+        "Three Issue Bundle",   # Shipping Profile
+        "Yes",             # Offerable
+        "Not Hazmat",      # Hazmat
+        "Near Mint",       # Condition
+        "",                # Cost Per Item
+        series_data['raw_ipn'],  # SKU (IPN)
+    ]
+    
+    # Add the image URLs to complete all 8 slots for whatnot format
+    csv_row.extend(image_urls[:8])
+    
+    return ','.join(f'"{field}"' for field in csv_row)
+
+
 def process_series_packs(ipn_list):
     """
     Process IPN list for 'series' mode.
@@ -262,13 +354,17 @@ def process_series_packs(ipn_list):
             bundle_name = generate_series_bundle_name(result)
             description = generate_series_bundle_description(result)
             
+            # Generate whatnot CSV output for this bundle
+            whatnot_csv_output = generate_whatnot_csv_row(result)
+            
             series_results.append({
                 'ipn': ipn,
                 'bundle_name': bundle_name,
                 'description': description,
                 'base_ipn': result['base_ipn'],
                 'issues': result['issues'],
-                'total_issues': result['total_issues']
+                'total_issues': result['total_issues'],
+                'whatnot_csv_output': whatnot_csv_output
             })
     
     return series_results
