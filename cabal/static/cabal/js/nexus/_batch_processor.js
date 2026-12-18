@@ -11,6 +11,7 @@ class InvenTreeBatchProcessor {
         
         this.successfulEntries = [];
         this.failedEntries = [];
+        this.variantFallbackEntries = [];
     }
 
     async startBatch(rows) {
@@ -22,6 +23,7 @@ class InvenTreeBatchProcessor {
         this.shouldStop = false;
         this.successfulEntries = [];
         this.failedEntries = [];
+        this.variantFallbackEntries = [];
 
         const dryRunToggle = document.getElementById("dryRunToggle");
         if (dryRunToggle !== null) {
@@ -103,13 +105,28 @@ class InvenTreeBatchProcessor {
                 if (expectedCoverLetter && !hasUniqueVariantEntry) {
                     this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: UPC ...${normalizedRowUpc.slice(-5)} (Cover ${expectedCoverLetter}) has no unique entry in the Metron variants list — Spectacle returned anchor/Cover A data. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
 
+                    // Track for the companion variant-fallback report (drops next to the batch report).
+                    const fallbackEntry = {
+                        rowId,
+                        row,
+                        title,
+                        upc,
+                        coverLetter: `Cover ${expectedCoverLetter}`,
+                        reason: "No unique entry in Metron variants list — Spectacle returned anchor/Cover A data (empty variant label, Cover A price & image).",
+                        resolutionStatus: "Pending"
+                    };
+                    this.variantFallbackEntries.push(fallbackEntry);
+
                     const modalResult = await this.pauseForVariantFallback(rowId, lookupResult, row, upc);
 
                     if (!modalResult || !modalResult.created) {
+                        fallbackEntry.resolutionStatus = "Skipped (modal dismissed — batch aborted)";
                         this.logToUI(`⚠️ [WARNING] Modal closed without submission for row ${rowId}. Aborting batch.`);
                         this.shouldStop = true;
                         break;
                     }
+
+                    fallbackEntry.resolutionStatus = `Submitted via modal (Part PK: ${modalResult.partPk ?? "n/a"})`;
 
                     // Row was manually ingested via the modal — record it and skip auto payload creation.
                     const modalPayload = this.buildPayloadFromModalFields(lookupResult);
@@ -203,6 +220,7 @@ class InvenTreeBatchProcessor {
         this.isProcessing = false;
         this.printSummary();
         this.exportBatchReportToExcel();
+        this.exportVariantFallbackReportToExcel();
         await this.finalizeProgress(progressBar, progressContainer);
 
         console.groupEnd();
@@ -560,12 +578,20 @@ class InvenTreeBatchProcessor {
         summary += ` Total Processed: ${this.successfulEntries.length + this.failedEntries.length}\n`;
         summary += ` Successful: ${this.successfulEntries.length}\n`;
         summary += ` Failed: ${this.failedEntries.length}\n`;
+        summary += ` Variant Fallbacks (no unique data): ${this.variantFallbackEntries.length}\n`;
         summary += `========================================\n`;
 
         if (this.failedEntries.length > 0) {
             summary += `\nFAILED ITEMS BREAKDOWN:\n`;
             this.failedEntries.forEach(f => {
                 summary += `• Row ${f.rowId} [UPC: ${f.upc || 'N/A'}] "${f.title}": ${f.reason}\n`;
+            });
+        }
+
+        if (this.variantFallbackEntries.length > 0) {
+            summary += `\nVARIANT FALLBACK BREAKDOWN:\n`;
+            this.variantFallbackEntries.forEach(f => {
+                summary += `• Row ${f.rowId} [${f.coverLetter}, UPC: ${f.upc || 'N/A'}] "${f.title}" — ${f.resolutionStatus}\n`;
             });
         }
 
@@ -619,6 +645,44 @@ class InvenTreeBatchProcessor {
             this.logToUI("\n⚠️ SheetJS (XLSX) library not found on page. Generating fallback CSV download...");
             this.downloadFallbackCsv(insertedData, `Batch_Inserted_${timestamp}.csv`);
             this.downloadFallbackCsv(erroredData, `Batch_Errored_${timestamp}.csv`);
+        }
+    }
+
+    /**
+     * Companion report for rows where Metron had no unique variant data (Spectacle
+     * fell back to anchor/Cover A). Same shape as the Errored tab: original row
+     * columns plus tracking fields. Drops next to the main batch report in Downloads.
+     */
+    exportVariantFallbackReportToExcel() {
+        if (!this.variantFallbackEntries || this.variantFallbackEntries.length === 0) {
+            this.logToUI(`\n✅ No variant fallbacks detected — no fallback report generated.`);
+            return;
+        }
+
+        const timestamp = new Date().toISOString().replace(/[-:T.]/g, "").slice(0, 14);
+        const modePrefix = this.dryRun ? "DryRun" : "Live";
+        const fileName = `Batch_Variant_Fallback_${modePrefix}_${timestamp}.xlsx`;
+
+        const fallbackData = this.variantFallbackEntries.map(e => ({
+            ...(e.row || {}),
+            "Batch Row ID": e.rowId,
+            "Cover Letter": e.coverLetter,
+            "UPC / Barcode": e.upc,
+            "Title (CSV)": e.title,
+            "Reason": e.reason,
+            "Resolution Status": e.resolutionStatus
+        }));
+
+        if (typeof XLSX !== "undefined") {
+            const wb = XLSX.utils.book_new();
+            const wsFallback = XLSX.utils.json_to_sheet(fallbackData);
+            XLSX.utils.book_append_sheet(wb, wsFallback, "Variant Fallback");
+
+            XLSX.writeFile(wb, fileName);
+            this.logToUI(`\n📊 Variant fallback report exported: ${fileName} (${fallbackData.length} row${fallbackData.length === 1 ? "" : "s"})`);
+        } else {
+            this.logToUI("\n⚠️ SheetJS (XLSX) library not found on page. Generating fallback CSV download...");
+            this.downloadFallbackCsv(fallbackData, `Batch_Variant_Fallback_${timestamp}.csv`);
         }
     }
 
