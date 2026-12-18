@@ -305,7 +305,10 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
 
     function updateLivePreview() {
         if (!previewDiv || !titleInp) return;
-        const base = titleInp.value.trim();
+        let base = titleInp.value.trim();
+        // Metron variant titles already end with "- Cover X"; the cover letter and
+        // variant fields below re-append that suffix, so strip it from the base to avoid doubling.
+        base = base.replace(/\s*[-\u2013\u2014]\s*\bcover\s+[a-z]\b.*$/i, "").trim();
         const cover = coverInput ? coverInput.value.trim() : "";
         let variant = variantInp ? variantInp.value.trim() : "";
         
