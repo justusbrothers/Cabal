@@ -385,17 +385,58 @@ def main():
         rows = buckets[name]
         if not rows and name != "issues":
             continue  # only write categories that exist (issues always)
-        xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
-        csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
-        write_xlsx(xlsx_path, rows)
-        write_csv(csv_path, rows)
-        written_xlsx[name] = xlsx_path
-        written_csv[name] = csv_path
-        units = sum(int(r.get("Qty") or 0) for r in rows)
-        n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
-        n_penguin = len(rows) - n_lunar
-        print(f"  {name}: {len(rows)} titles / {units} units "
-              f"(lunar={n_lunar}, penguin={n_penguin}) -> {xlsx_path}")
+        
+        # Split by In-Store Date when we have multiple dates in the same category
+        if name == "issues" and len(rows) > 0:
+            # Get all unique store dates from issues rows
+            store_dates = set(row.get("In-Store Date", "") for row in rows)
+            # Remove empty store dates
+            store_dates.discard("")
+            
+            if len(store_dates) > 1:
+                print(f"Splitting {name} by In-Store Dates: {sorted(store_dates)}")
+                # Create separate files for each store date
+                for store_date in sorted(store_dates):
+                    filtered_rows = [row for row in rows if row.get("In-Store Date", "") == store_date]
+                    # Create xlsx file name with store date
+                    safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
+                    xlsx_path = os.path.join(order_dir, f"{d}_{store_date}_{name}.xlsx")
+                    csv_path = os.path.join(csv_dir, f"{d}_{store_date}_{name}.csv")
+                    write_xlsx(xlsx_path, filtered_rows)
+                    write_csv(csv_path, filtered_rows)
+                    written_xlsx[f"{safe_store_date}_{name}"] = xlsx_path
+                    written_csv[f"{safe_store_date}_{name}"] = csv_path
+                    units = sum(int(r.get("Qty") or 0) for r in filtered_rows)
+                    n_lunar = sum(1 for r in filtered_rows if r["_source"] == "Lunar")
+                    n_penguin = len(filtered_rows) - n_lunar
+                    print(f"  {name} ({store_date}): {len(filtered_rows)} titles / {units} units "
+                          f"({n_lunar} Lunar, {n_penguin} Penguin)")
+            else:
+                # No split needed (only one store date or empty dates)
+                xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
+                csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
+                write_xlsx(xlsx_path, rows)
+                write_csv(csv_path, rows)
+                written_xlsx[name] = xlsx_path
+                written_csv[name] = csv_path
+                units = sum(int(r.get("Qty") or 0) for r in rows)
+                n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
+                n_penguin = len(rows) - n_lunar
+                print(f"  {name}: {len(rows)} titles / {units} units "
+                      f"({n_lunar} Lunar, {n_penguin} Penguin)")
+        else:
+            # For other categories (hardcovers, trades, posters, bundles), write normally
+            xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
+            csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
+            write_xlsx(xlsx_path, rows)
+            write_csv(csv_path, rows)
+            written_xlsx[name] = xlsx_path
+            written_csv[name] = csv_path
+            units = sum(int(r.get("Qty") or 0) for r in rows)
+            n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
+            n_penguin = len(rows) - n_lunar
+            print(f"  {name}: {len(rows)} titles / {units} units "
+                  f"({n_lunar} Lunar, {n_penguin} Penguin)")
 
     report_path = os.path.join(order_dir, f"{d}_massage-report.md")
     write_report_md(report_path, d, lunar_path, penguin_files,
