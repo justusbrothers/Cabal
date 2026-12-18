@@ -29,7 +29,9 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
     let finalCategory = comic.category || part_categories[matchedPubCode] || 1;
     let finalLocation = stock_locations[matchedPubCode] || "";
 
-    let variantVal = comic.variant_name || "";
+    // Metron returns the label under `variant` (e.g. "Cover B Terry Dodson Variant");
+    // `variant_name` is kept as a fallback in case Spectacle ever adds it.
+    let variantVal = comic.variant || comic.variant_name || "";
     
     // --- SPECIAL HANDLING FOR 21 / COVER B AS PRIMARY SCAN TRIGGER ---
     let initialCoverLetter = getVariantLetterFromUPC(currentUPC);

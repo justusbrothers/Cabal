@@ -241,7 +241,12 @@ class InvenTreeBatchProcessor {
                 resolve(resultObj);
             };
 
-            const onCreated = (e) => cleanup({ created: true, partPk: e.detail?.partPk ?? null });
+            const onCreated = (e) => {
+                cleanup({ created: true, partPk: e.detail?.partPk ?? null });
+                // Close the modal so the halted batch visibly resumes after submission.
+                // Safe w.r.t. onHide: `settled` is already true, so it's a no-op.
+                try { scannerModal.hide(); } catch (_) {}
+            };
             const onHide = () => cleanup(null); // User dismissed the modal without submitting
 
             document.addEventListener('nexusInvenTreePartCreated', onCreated);
@@ -257,9 +262,26 @@ class InvenTreeBatchProcessor {
         const val = (id) => document.getElementById(id)?.value?.trim() || "";
         const comic = lookupResult?.comic_data || {};
 
+        const partName = document.getElementById('combined_title_preview')?.textContent.trim() || val('edit_title');
+
+        // Variant resolution for the halted-modal path: prefer what the user typed in the
+        // modal's Variant Name field, then Metron data, then derive from the combined title
+        // (e.g. "... - Cover D Fabrizio De Tommaso Variant"), and finally fall back to the
+        // UPC extension letter. Fallback rows (Cover D) have an empty comic.variant.
+        let variant = val('edit_variant') || comic.variant || "";
+        if (!variant) {
+            const coverMatch = partName.match(/[-\u2013\u2014]\s*Cover\s+([A-Z])\b(.*)$/i);
+            if (coverMatch) {
+                variant = `Cover ${coverMatch[1].toUpperCase()}` + (coverMatch[2] ? ` ${coverMatch[2].trim()}` : "");
+            } else {
+                const letter = getVariantLetterFromUPC(val('edit_upc'));
+                if (letter) variant = `Cover ${letter} Variant`;
+            }
+        }
+
         return {
             part: {
-                name: document.getElementById('combined_title_preview')?.textContent.trim() || val('edit_title'),
+                name: partName,
                 IPN: val('edit_ipn'),
                 barcode: val('edit_upc')
             },
@@ -271,10 +293,10 @@ class InvenTreeBatchProcessor {
                 quantity: parseInt(val('edit_qty'), 10) || 1
             },
             metadata: {
-                publisher: comic.publisher || "",
+                publisher: comic.publisher || "Unknown Publisher",
                 series: comic.series || "",
                 issue: comic.issue || "",
-                variant: comic.variant || "",
+                variant,
                 store_date: comic.store_date || "",
                 metron_id: comic.metron_id || ""
             }
