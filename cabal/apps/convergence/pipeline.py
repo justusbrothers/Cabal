@@ -395,7 +395,7 @@ def stage_vanguard_pdf(work_dir, iso_date, regular_ipns, sub_lines):
 
 # ---------------------------------------------------------------- orchestrator
 
-def run_pipeline(zip_bytes, show_date=None, run_massager=True, run_subpulls=True, run_syncroth=True):
+def run_pipeline(zip_bytes, show_date=None, run_massager=True, run_subpulls=False, run_syncroth=False):
     """Full pipeline: extract zip -> massage -> subpull -> syncroth -> whatnot -> vanguard.
 
     Returns (results_zip_bytes, summary_dict). Raises PipelineError on failure.
