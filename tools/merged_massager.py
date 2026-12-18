@@ -345,15 +345,48 @@ def write_report_md(path, d, lunar_path, penguin_files, lunar_dupes, penguin_dup
 def normalize_date(s):
     return penguin_mod.normalize_date(s) if s else penguin_mod.next_wednesday()
 
+def filter_by_target_date(rows, target_date):
+    """
+    Filter rows by matching the target date in the 'In-Store Date' field.
+    
+    Returns tuple of (matched_rows, unmatched_rows)
+    """
+    matched = []
+    unmatched = []
+    
+    for row in rows:
+        store_date = row.get('In-Store Date', '').strip()
+        if not store_date:
+            # If no date, put in unmatched (treat as non-matching)
+            unmatched.append(row)
+        else:
+            # Try to normalize the store date and compare
+            try:
+                # Handle different formats: MM/DD/YYYY or YYYY-MM-DD
+                normalized_store_date = penguin_mod.normalize_date(store_date)
+                
+                if normalized_store_date == target_date:
+                    matched.append(row)
+                else:
+                    unmatched.append(row)
+            except Exception:
+                # If date parsing fails, treat as unmatched
+                unmatched.append(row)
+    
+    return matched, unmatched
+
 
 def main():
     ap = argparse.ArgumentParser(description="Merge Lunar + Penguin cleaned shipments into category files.")
     ap.add_argument("date", nargs="?", default=None,
                     help="Order date: YYYY-MM-DD or MMDD (default: upcoming Wednesday)")
     ap.add_argument("--shipments", help="Explicit Shipments dir (default: <order dir>/Shipments)")
+    ap.add_argument("--target-date", help="Target date to filter by for matching records (default: same as order date)")
     args = ap.parse_args()
 
     d = normalize_date(args.date)
+    target_d = normalize_date(args.target_date) if args.target_date else d
+    
     order_dir = os.path.join(ORDERS_DIR, d)
     ship_dir = args.shipments or os.path.join(order_dir, "Shipments")
     if not os.path.isdir(ship_dir):
@@ -379,73 +412,114 @@ def main():
     csv_dir = os.path.join(order_dir, "csv")
     os.makedirs(csv_dir, exist_ok=True)
 
-    print(f"\nMerged totals for {d}:")
+    print(f"\nMerged totals for {d} (target date: {target_d}):")
     written_xlsx, written_csv = {}, {}
+    
+    # Process each category
     for name in CATEGORY_NAMES:  # hardcovers, trades, posters, bundles, issues
         rows = buckets[name]
         if not rows and name != "issues":
             continue  # only write categories that exist (issues always)
         
-        # Split by In-Store Date when we have multiple dates in the same category
-        if name == "issues" and len(rows) > 0:
-            # Debug: check what store dates are actually present
-            store_dates = set()
-            for row in rows:
-                store_date = row.get("In-Store Date", "")
-                if store_date:
-                    store_dates.add(store_date.strip())  # Remove whitespace
+        # Filter by target date
+        matched_rows, unmatched_rows = filter_by_target_date(rows, target_d)
+        
+        print(f"Processing {name}: {len(matched_rows)} matched, {len(unmatched_rows)} unmatched")
+        
+        if name == "issues":
+            # Special handling for issues - split by store date when needed
+            # First write the matched records normally (but we'll also create unmatched)
             
-            # Remove empty store dates
-            store_dates.discard("")
-            
-            print(f"DEBUG: Found {len(rows)} rows with store dates: {sorted(store_dates) if store_dates else 'None'}")
-            
-            if len(store_dates) > 1:
-                print(f"Splitting {name} by In-Store Dates: {sorted(store_dates)}")
-                # Create separate files for each store date
-                for store_date in sorted(store_dates):
-                    filtered_rows = [row for row in rows if row.get("In-Store Date", "").strip() == store_date]
-                    # Normalize the store date to make it filename-safe
-                    safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
-                    # Further normalize by replacing common date formats with clean versions
-                    normalized_safe_date = safe_store_date.replace('/', '-').replace(' ', '_')
-                    xlsx_path = os.path.join(order_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
-                    csv_path = os.path.join(csv_dir, f"{d}_{normalized_safe_date}_{name}.csv")
-                    write_xlsx(xlsx_path, filtered_rows)
-                    write_csv(csv_path, filtered_rows)
-                    written_xlsx[f"{normalized_safe_date}_{name}"] = xlsx_path
-                    written_csv[f"{normalized_safe_date}_{name}"] = csv_path
-                    units = sum(int(r.get("Qty") or 0) for r in filtered_rows)
-                    n_lunar = sum(1 for r in filtered_rows if r["_source"] == "Lunar")
-                    n_penguin = len(filtered_rows) - n_lunar
-                    print(f"  {name} ({store_date}): {len(filtered_rows)} titles / {units} units "
+            # Handle matched rows with potential date splitting
+            if len(matched_rows) > 0:
+                # Debug: check what store dates are actually present in matched rows
+                store_dates = set()
+                for row in matched_rows:
+                    store_date = row.get("In-Store Date", "")
+                    if store_date:
+                        store_dates.add(store_date.strip())  # Remove whitespace
+                
+                # Remove empty store dates
+                store_dates.discard("")
+                
+                print(f"DEBUG: Found {len(matched_rows)} matched rows with store dates: {sorted(store_dates) if store_dates else 'None'}")
+                
+                if len(store_dates) > 1:
+                    print(f"Splitting matched {name} by In-Store Dates: {sorted(store_dates)}")
+                    # Create separate files for each store date in matched records
+                    for store_date in sorted(store_dates):
+                        filtered_rows = [row for row in matched_rows if row.get("In-Store Date", "").strip() == store_date]
+                        # Normalize the store date to make it filename-safe
+                        safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
+                        # Further normalize by replacing common date formats with clean versions
+                        normalized_safe_date = safe_store_date.replace('/', '-').replace(' ', '_')
+                        xlsx_path = os.path.join(order_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
+                        csv_path = os.path.join(csv_dir, f"{d}_{normalized_safe_date}_{name}.csv")
+                        write_xlsx(xlsx_path, filtered_rows)
+                        write_csv(csv_path, filtered_rows)
+                        written_xlsx[f"{normalized_safe_date}_{name}"] = xlsx_path
+                        written_csv[f"{normalized_safe_date}_{name}"] = csv_path
+                        units = sum(int(r.get("Qty") or 0) for r in filtered_rows)
+                        n_lunar = sum(1 for r in filtered_rows if r["_source"] == "Lunar")
+                        n_penguin = len(filtered_rows) - n_lunar
+                        print(f"  {name} ({store_date}): {len(filtered_rows)} titles / {units} units "
+                              f"({n_lunar} Lunar, {n_penguin} Penguin)")
+                else:
+                    # No split needed for matched rows (only one store date or empty dates)
+                    xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
+                    csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
+                    write_xlsx(xlsx_path, matched_rows)
+                    write_csv(csv_path, matched_rows)
+                    written_xlsx[name] = xlsx_path
+                    written_csv[name] = csv_path
+                    units = sum(int(r.get("Qty") or 0) for r in matched_rows)
+                    n_lunar = sum(1 for r in matched_rows if r["_source"] == "Lunar")
+                    n_penguin = len(matched_rows) - n_lunar
+                    print(f"  {name} (matched): {len(matched_rows)} titles / {units} units "
                           f"({n_lunar} Lunar, {n_penguin} Penguin)")
-            else:
-                # No split needed (only one store date or empty dates)
-                xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
-                csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
-                write_xlsx(xlsx_path, rows)
-                write_csv(csv_path, rows)
-                written_xlsx[name] = xlsx_path
-                written_csv[name] = csv_path
-                units = sum(int(r.get("Qty") or 0) for r in rows)
-                n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
-                n_penguin = len(rows) - n_lunar
-                print(f"  {name}: {len(rows)} titles / {units} units "
+            
+            # Now handle unmatched records for issues separately
+            if len(unmatched_rows) > 0:
+                xlsx_path = os.path.join(order_dir, f"{d}_{name}_unmatched.xlsx")
+                csv_path = os.path.join(csv_dir, f"{d}_{name}_unmatched.csv")
+                write_xlsx(xlsx_path, unmatched_rows)
+                write_csv(csv_path, unmatched_rows)
+                written_xlsx[f"{name}_unmatched"] = xlsx_path
+                written_csv[f"{name}_unmatched"] = csv_path
+                units = sum(int(r.get("Qty") or 0) for r in unmatched_rows)
+                n_lunar = sum(1 for r in unmatched_rows if r["_source"] == "Lunar")
+                n_penguin = len(unmatched_rows) - n_lunar
+                print(f"  {name} (unmatched): {len(unmatched_rows)} titles / {units} units "
                       f"({n_lunar} Lunar, {n_penguin} Penguin)")
+            
         else:
             # For other categories (hardcovers, trades, posters, bundles), write normally
+            # Write matched records first
             xlsx_path = os.path.join(order_dir, f"{d}_{name}.xlsx")
             csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
-            write_xlsx(xlsx_path, rows)
-            write_csv(csv_path, rows)
+            write_xlsx(xlsx_path, matched_rows)
+            write_csv(csv_path, matched_rows)
             written_xlsx[name] = xlsx_path
             written_csv[name] = csv_path
-            units = sum(int(r.get("Qty") or 0) for r in rows)
-            n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
-            n_penguin = len(rows) - n_lunar
-            print(f"  {name}: {len(rows)} titles / {units} units "
+            units = sum(int(r.get("Qty") or 0) for r in matched_rows)
+            n_lunar = sum(1 for r in matched_rows if r["_source"] == "Lunar")
+            n_penguin = len(matched_rows) - n_lunar
+            print(f"  {name} (matched): {len(matched_rows)} titles / {units} units "
                   f"({n_lunar} Lunar, {n_penguin} Penguin)")
+            
+            # Write unmatched records separately
+            if len(unmatched_rows) > 0:
+                xlsx_path = os.path.join(order_dir, f"{d}_{name}_unmatched.xlsx")
+                csv_path = os.path.join(csv_dir, f"{d}_{name}_unmatched.csv")
+                write_xlsx(xlsx_path, unmatched_rows)
+                write_csv(csv_path, unmatched_rows)
+                written_xlsx[f"{name}_unmatched"] = xlsx_path
+                written_csv[f"{name}_unmatched"] = csv_path
+                units = sum(int(r.get("Qty") or 0) for r in unmatched_rows)
+                n_lunar = sum(1 for r in unmatched_rows if r["_source"] == "Lunar")
+                n_penguin = len(unmatched_rows) - n_lunar
+                print(f"  {name} (unmatched): {len(unmatched_rows)} titles / {units} units "
+                      f"({n_lunar} Lunar, {n_penguin} Penguin)")
 
     report_path = os.path.join(order_dir, f"{d}_massage-report.md")
     write_report_md(report_path, d, lunar_path, penguin_files,
