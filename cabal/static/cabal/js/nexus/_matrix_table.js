@@ -186,6 +186,7 @@ function renderAllRows() {
             <td class="text-center">
                 <div class="d-flex align-items-center justify-content-center gap-1">
                     <button type="button" class="btn btn-sm btn-outline-info scan-upc-btn" data-global-index="${originalGlobalIndex}">🔍 Scan</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary lcg-search-btn" data-global-index="${originalGlobalIndex}" title="Search on League of Comic Geeks">🏆 LCG</button>
                     <button type="button" class="btn btn-sm btn-outline-danger hide-row-btn" data-global-index="${originalGlobalIndex}" title="Hide/Collapse Record">❌</button>
                     ${associatedVariants.length > 0 ? `<button type="button" class="btn btn-sm btn-dark text-warning font-monospace toggle-drawer-btn" data-base-upc="${baseUPC}">▼ ${associatedVariants.length}</button>` : ''}
                 </div>
@@ -238,6 +239,7 @@ function renderAllRows() {
     });
 
     attachScanButtonEvents();
+    attachLcgButtonEvents();
     attachDrawerEvents();
     attachHideButtonEvents();
     updateEntryCount();
@@ -337,6 +339,13 @@ function attachScanButtonEvents() {
     document.querySelectorAll('.scan-upc-btn').forEach(btn => {
         btn.removeEventListener('click', handleScanClick);
         btn.addEventListener('click', handleScanClick);
+    });
+}
+
+function attachLcgButtonEvents() {
+    document.querySelectorAll('.lcg-search-btn').forEach(btn => {
+        btn.removeEventListener('click', handleLcgSearchClick);
+        btn.addEventListener('click', handleLcgSearchClick);
     });
 }
 

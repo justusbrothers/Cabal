@@ -106,6 +106,17 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
             </div>`;
     }
 
+    let lcgBadgeHtml = "";
+    if (comic.title) {
+        const lcgSearchUrl = `https://leagueofcomicgeeks.com/search?q=${encodeURIComponent(comic.title)}`;
+        lcgBadgeHtml = `
+            <div class="mt-2">
+                <a href="${lcgSearchUrl}" target="_blank" class="btn btn-sm btn-outline-success w-100 d-flex align-items-center justify-content-center gap-1 shadow-sm">
+                    🏆 Search on LCG
+                </a>
+            </div>`;
+    }
+
     const fallbackImage = 'https://placehold.co/200x300?text=No+Cover';
     let cleanDescription = (comic.description || '').replace(/<\/?[^>]+(>|$)/g, " ").replace(/\s+/g, " ").trim();
     if (cleanDescription.length > 250) cleanDescription = cleanDescription.substring(0, 247) + '...';
@@ -115,6 +126,7 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
             <div class="col-md-3 text-center">
                 <img id="comic_cover_preview" src="${comic.image_url || fallbackImage}" class="img-fluid rounded border shadow-sm" style="max-height:300px;" alt="Cover">
                 ${metronBadgeHtml}
+                ${lcgBadgeHtml}
             </div>
 
             <div class="col-md-9">

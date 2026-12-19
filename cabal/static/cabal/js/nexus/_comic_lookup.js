@@ -93,3 +93,26 @@ function handleScanClick(e) {
         }
     );
 }
+
+function handleLcgSearchClick(e) {
+    const targetGlobalIndex = parseInt(this.getAttribute('data-global-index'), 10);
+    const rowData = previewRows[targetGlobalIndex];
+    
+    if (!rowData) {
+        console.warn(`⚠️ [LCG Search] Row data not found for index ${targetGlobalIndex}.`);
+        return;
+    }
+
+    // Get the title from row data (typically column 0)
+    const title = rowData[0] || "";
+    
+    if (!title) {
+        console.warn(`⚠️ [LCG Search] Title is empty for this row.`);
+        alert("Title information not available for LCG search.");
+        return;
+    }
+
+    // Open League of Comic Geeks search in new tab
+    const lcgUrl = `https://leagueofcomicgeeks.com/search?q=${encodeURIComponent(title)}`;
+    window.open(lcgUrl, '_blank');
+}
