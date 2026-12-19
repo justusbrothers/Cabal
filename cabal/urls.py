@@ -98,7 +98,7 @@ urlpatterns = [
     # Oracle
     path("oracle/", Oracle.as_view(), name="oracle"),
     
-
+    # Quantify
     path("quantify/", Quantify.as_view(), name="quantify"),
     
     # Spectacle
@@ -130,4 +130,4 @@ urlpatterns = [
     
     # Tickler
     path("tickler/", Tickler.as_view(), name="tickler"),
-}
+]
