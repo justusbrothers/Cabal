@@ -8,6 +8,17 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{% block title %}Cabal{% endblock %}</title>
 
+        <!-- Apply saved/OS theme before first paint to avoid a light-mode flash -->
+        <script>
+            (function () {
+                try {
+                    var stored = localStorage.getItem('cabal-theme');
+                    var theme = stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                    document.documentElement.setAttribute('data-bs-theme', theme);
+                } catch (e) {}
+            })();
+        </script>
+
         <!-- Bootstrap 5.3 CSS -->
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
         <!-- Optional: Bootstrap Icons -->
@@ -18,7 +29,7 @@
         {% block extra_css %}{% endblock %}
     </head>
 
-    <body class="bg-light text-dark">
+    <body>
 
         <main>
             {% block content %}{% endblock %}

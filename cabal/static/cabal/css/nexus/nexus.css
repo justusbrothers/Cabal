@@ -3,3 +3,9 @@
 .scan-upc-btn {
     width: 75px !important;
 }
+
+/* Dark mode polish: Bootstrap utility colors don't adapt to the theme, so
+   brighten the success-green log text so it reads on dark backgrounds. */
+[data-bs-theme="dark"] #sessionIpnLog {
+    color: var(--bs-success-text-emphasis, #75b798);
+}

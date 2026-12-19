@@ -150,6 +150,14 @@
             }
         });
 
+        // Follow OS theme changes live when no explicit override has been saved.
+        const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        darkModeQuery.addEventListener('change', (e) => {
+            if (!localStorage.getItem('cabal-theme')) {
+                applyStylesToDocument(document, { theme: e.matches ? 'dark' : 'light' });
+            }
+        });
+
         return;
     }
 
@@ -193,6 +201,14 @@
             }
         });
     }
+
+    // Follow OS theme changes live when no explicit override has been saved.
+    const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    darkModeQuery.addEventListener('change', (e) => {
+        if (!localStorage.getItem('cabal-theme')) {
+            syncState({ theme: e.matches ? 'dark' : 'light' });
+        }
+    });
 
     function updateControlUI({ theme, accent }) {
         const themeToggle = document.getElementById('themeToggle');

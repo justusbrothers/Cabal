@@ -77,7 +77,7 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
             
             variantsChecklistHtml += `
                 <div class="col-6 col-md-3">
-                    <div class="form-check p-2 border border-secondary rounded bg-opacity-10 bg-light d-flex align-items-center gap-2 m-0 h-100">
+                    <div class="form-check p-2 border border-secondary rounded bg-body-secondary d-flex align-items-center gap-2 m-0 h-100">
                         <input class="form-check-input modal-variant-sync-trigger ms-1" type="checkbox" id="modal-chk-${compiledUPC}" data-upc="${compiledUPC}" ${forceChecked}>
                         <label class="form-check-label font-monospace small m-0 flex-grow-1 cursor-pointer select-none ${rowExistsInBacklog ? 'text-info fw-bold' : 'text-muted text-decoration-line-through'}" for="modal-chk-${compiledUPC}">
                             ${ext} ${rowExistsInBacklog ? '📦' : '∅'}
@@ -128,7 +128,7 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
                             <label class="form-label small fw-bold text-muted mb-0">Final Combined Part Name Preview</label>
                             <span id="combined_title_counter" class="badge bg-secondary font-monospace">0 / 100</span>
                         </div>
-                        <div id="combined_title_preview" class="p-2 border rounded bg-light text-secondary font-monospace small" style="min-height: 31px; word-break: break-all;">
+                        <div id="combined_title_preview" class="p-2 border rounded bg-body-tertiary text-body-secondary font-monospace small" style="min-height: 31px; word-break: break-all;">
                         </div>
                     </div>
                     
