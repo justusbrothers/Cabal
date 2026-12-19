@@ -649,19 +649,32 @@ class InvenTreeBatchProcessor {
             const wsInserted = XLSX.utils.json_to_sheet(
                 insertedData.length > 0 ? insertedData : [{"Status": "No items successfully processed"}]
             );
-            const wsErrored = XLSX.utils.json_to_sheet(
-                erroredData.length > 0 ? erroredData : [{"Status": "No errored items"}]
-            );
 
             XLSX.utils.book_append_sheet(wb, wsInserted, this.dryRun ? "Simulated Inserted" : "Inserted");
-            XLSX.utils.book_append_sheet(wb, wsErrored, "Errored");
 
             XLSX.writeFile(wb, fileName);
             this.logToUI(`\n📊 Excel Report exported successfully: ${fileName}`);
         } else {
             this.logToUI("\n⚠️ SheetJS (XLSX) library not found on page. Generating fallback CSV download...");
             this.downloadFallbackCsv(insertedData, `Batch_Inserted_${timestamp}.csv`);
-            this.downloadFallbackCsv(erroredData, `Batch_Errored_${timestamp}.csv`);
+        }
+
+        // Errored rows get their own companion file (like the variant fallback report)
+        if (erroredData.length > 0) {
+            const erroredFileName = `Batch_Ingestion_Error_${modePrefix}_${timestamp}.xlsx`;
+
+            if (typeof XLSX !== "undefined") {
+                const wbErrored = XLSX.utils.book_new();
+                const wsErrored = XLSX.utils.json_to_sheet(erroredData);
+                XLSX.utils.book_append_sheet(wbErrored, wsErrored, "Errored");
+
+                XLSX.writeFile(wbErrored, erroredFileName);
+                this.logToUI(`📊 Error Report exported successfully: ${erroredFileName}`);
+            } else {
+                this.downloadFallbackCsv(erroredData, `Batch_Ingestion_Error_${timestamp}.csv`);
+            }
+        } else {
+            this.logToUI("\n✅ No errored items — no error report generated.");
         }
     }
 
