@@ -1,7 +1,8 @@
 /* /plugins/Cabal/cabal/static/cabal/css/nexus/nexus.css */
 
 .scan-upc-btn {
-    width: 75px !important;
+    min-width: 75px !important;
+    white-space: nowrap;
 }
 
 /* Dark mode polish: Bootstrap utility colors don't adapt to the theme, so
