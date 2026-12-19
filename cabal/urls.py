@@ -28,6 +28,8 @@ from .apps import (
     Fusion,
     # Nexus
     Nexus,
+    # Tickler
+    Tickler,
     # Nightwatch
     NightwatchHub,
     NightwatchImport,
@@ -51,6 +53,8 @@ from .apps import (
     Vanguard,
     LookupPacksApiView,
     LookupSinceApiView,
+    # Tickler
+    Tickler,
 )
 
 urlpatterns = [
@@ -71,6 +75,9 @@ urlpatterns = [
     path("convergence/", Convergence.as_view(), name="convergence"),
     path("convergence/assemble/", assemble, name="assemble"),
     path("convergence/quantify-skipped/", quantify_skipped, name="quantify_skipped"),
+    
+    # Tickler
+    path("tickler/", Tickler.as_view(), name="tickler"),
     
     # Dewey
     path("dewey/", Dewey.as_view(), name="dewey"),
