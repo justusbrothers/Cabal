@@ -6,7 +6,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 
 # Import all apps from the apps package
-from .apps import (
+from cabal.apps import (
     AttachPartImage,
     # Avisia
     Avisia,
