@@ -51,6 +51,8 @@ from .apps import (
     Vanguard,
     LookupPacksApiView,
     LookupSinceApiView,
+    # Tickler
+    Tickler,
 )
 
 urlpatterns = [
@@ -125,4 +127,7 @@ urlpatterns = [
         LookupSinceApiView.as_view(),
         name="lookup_since_api",
     ),
-]
+    
+    # Tickler
+    path("tickler/", Tickler.as_view(), name="tickler"),
+}

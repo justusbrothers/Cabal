@@ -21,6 +21,7 @@ from .quantify import Quantify
 from .spectacle import Spectacle
 from .studio import Studio
 from .syncroth import Syncroth, WeeklyReportPDFView
+from .tickler import Tickler
 from .vanguard import LookupPacksApiView, LookupSinceApiView, Vanguard
 
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
     "Spectacle",
     "Studio",
     "Syncroth",
+    "Tickler",
     "upload_customers",
     "Vanguard",
     "WeeklyReportPDFView",
