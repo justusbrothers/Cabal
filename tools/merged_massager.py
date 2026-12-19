@@ -202,7 +202,8 @@ def write_xlsx(path, rows):
             if field in TEXT_FIELDS:
                 cell.number_format = "@"
             elif field in ("Retail", "Discounted Price"):
-                cell.number_format = "#,##0.00"
+                # Show full precision (Lunar prices can carry 4 decimals, e.g. 1.8953)
+                cell.number_format = "#,##0.####"
             elif field == "Qty":
                 cell.number_format = "0"
             if band:
@@ -386,6 +387,12 @@ def main():
 
     lunar_path, lunar_rows, lunar_dupes = load_lunar_rows(ship_dir)
     penguin_rows, penguin_dupes = load_penguin_rows(ship_dir)
+
+    # Unify In-Store Date format (YYYY-MM-DD) across all outputs; keep original if unparseable.
+    for row in lunar_rows + penguin_rows:
+        nd = _norm_store_date(row.get("In-Store Date", ""))
+        if nd:
+            row["In-Store Date"] = nd
     penguin_files = sorted(glob.glob(os.path.join(ship_dir, "delivery-detail-*.csv")))
     if lunar_path is None and not penguin_rows:
         sys.exit(f"FATAL: no Lunar or Penguin raw files found in {ship_dir}")

@@ -293,7 +293,8 @@ def _write_xlsx_openpyxl(path, fieldnames, rows):
             if field in text_fields:
                 cell.number_format = "@"
             elif field in MONEY_FIELDS:
-                cell.number_format = "#,##0.00"
+                # Show full precision (Lunar prices can carry 4 decimals, e.g. 1.8953)
+                cell.number_format = "#,##0.####"
             elif field == "Qty":
                 cell.number_format = "0"
             if band:
