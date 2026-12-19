@@ -2,7 +2,7 @@
 """Merged massager — clean Lunar + Penguin shipments and merge into one set of files.
 
 Cleaning behavior is identical to the individual massagers:
-  * Lunar   — strip preamble, dedupe by Code (sum Qty, recalc Total), classify via group_rank
+  * Lunar   — strip preamble, dedupe by UPC (fallback Title; sum Qty), classify via group_rank
   * Penguin — merge all delivery-detail-*.csv, strip preamble, dedupe by ISBN (sum Qty),
               classify via penguin_massager.classify
 
@@ -19,10 +19,9 @@ Plus:
   csv/<date>_<category>.csv          same data as the xlsx files, in CSV form
   <date>_massage-report.md           what was done: inputs, de-dupes, per-category listings
 
-Each file merges Lunar and Penguin rows with the Vanguard-parseable schema
-(exactly Lunar's raw columns; Penguin ISBNs go into Code + UPC):
-  Code | Title | Qty | Retail | Discount | Discounted Price | Total | UPC |
-  PO Number | In-Store Date | Item Category | Country of Origin
+Each file merges Lunar and Penguin rows with the slim upload schema
+(Penguin ISBNs go into UPC):
+  Title | Qty | Retail | Discounted Price | UPC | In-Store Date
 
 Usage:
   python3 merged_massager.py [DATE]        # DATE = YYYY-MM-DD or MMDD (default: upcoming Wednesday)
@@ -55,9 +54,7 @@ CATEGORY_BY_RANK = {0: "issues", 1: "bundles", 2: "posters", 3: "trades", 4: "ha
 # penguin classify() already returns these names directly
 CATEGORY_NAMES = ("hardcovers", "trades", "posters", "bundles", "issues")
 
-FIELDNAMES = ["Code", "Title", "Qty", "Retail", "Discount", "Discounted Price",
-              "Total", "UPC", "PO Number", "In-Store Date", "Item Category",
-              "Country of Origin"]
+FIELDNAMES = ["Title", "Qty", "Retail", "Discounted Price", "UPC", "In-Store Date"]
 
 
 # ---------------------------------------------------------------- lunar side
@@ -66,7 +63,7 @@ def load_lunar_rows(ship_dir):
     """Clean Lunar export exactly like massager.py (strip + dedupe).
 
     Returns (path, rows, dupes) where dupes is a list of dicts describing each
-    Code that appeared on more than one raw line."""
+    UPC (fallback Title) that appeared on more than one raw line."""
     hits = sorted(h for h in glob.glob(os.path.join(ship_dir, "Shipment_*.csv"))
                   if not h.endswith("-cleaned.csv") and "-deduped" not in h
                   and "Previous-Run" not in h)
@@ -83,23 +80,23 @@ def load_lunar_rows(ship_dir):
 
     state = {"preamble": preamble, "rows": rows, "fieldnames": fieldnames, "warnings": []}
 
-    # capture duplicate Codes BEFORE op_dedupe collapses them
-    code_stats = {}
+    # capture duplicate UPCs BEFORE op_dedupe collapses them
+    upc_stats = {}
     for r in rows:
-        code = (r.get("Code") or "").strip()
-        if not code:
+        key = (r.get("UPC") or "").strip() or (r.get("Title") or "").strip().upper()
+        if not key:
             continue
-        st = code_stats.setdefault(code, {"code": code, "title": (r.get("Title") or "").strip(),
-                                          "lines": 0, "qty_in": 0})
+        st = upc_stats.setdefault(key, {"key": key, "title": (r.get("Title") or "").strip(),
+                                        "lines": 0, "qty_in": 0})
         st["lines"] += 1
         try:
             st["qty_in"] += int((r.get("Qty") or "0").strip() or 0)
         except ValueError:
             pass
-    dupes = [st for st in code_stats.values() if st["lines"] > 1]
+    dupes = [st for st in upc_stats.values() if st["lines"] > 1]
 
     lunar_mod.op_strip(state)   # drop preamble (same as 'strip' op)
-    lunar_mod.op_dedupe(state)  # dedupe by Code, sum Qty, recalc Total
+    lunar_mod.op_dedupe(state)  # dedupe by UPC (fallback Title), sum Qty
 
     for w in state["warnings"]:
         print(f"WARNING (lunar): {w}")
@@ -108,18 +105,12 @@ def load_lunar_rows(ship_dir):
     for r in state["rows"]:
         rank = lunar_mod.group_rank(r.get("Title") or "")
         out.append({
-            "Code": (r.get("Code") or "").strip(),
             "Title": (r.get("Title") or "").strip(),
             "Qty": int((r.get("Qty") or "0").strip() or 0),
             "Retail": (r.get("Retail") or "").strip(),
-            "Discount": (r.get("Discount") or "").strip(),
             "Discounted Price": (r.get("Discounted Price") or "").strip(),
-            "Total": (r.get("Total") or "").strip(),
             "UPC": (r.get("UPC") or "").strip(),
-            "PO Number": (r.get("PO Number") or "").strip(),
             "In-Store Date": (r.get("In-Store Date") or "").strip(),
-            "Item Category": (r.get("Item Category") or "").strip(),
-            "Country of Origin": (r.get("Country of Origin") or "").strip(),
             "_source": "Lunar",
             "_rank": rank,
         })
@@ -155,20 +146,14 @@ def load_penguin_rows(ship_dir):
     out = []
     for it in all_items:
         cat = penguin_mod.classify(it["title"])
-        # ISBN is treated the same as UPC downstream; also used as Code (unique id).
+        # ISBN is treated the same as UPC downstream.
         out.append({
-            "Code": it["isbn"],
             "Title": it["title"],
             "Qty": it["qty"],
             "Retail": "",
-            "Discount": "",
             "Discounted Price": "",
-            "Total": "",
             "UPC": it["isbn"],
-            "PO Number": "",
             "In-Store Date": it["on_sale"],
-            "Item Category": cat,
-            "Country of Origin": "",
             "_source": "Penguin",
             "_category": cat,
         })
@@ -178,11 +163,10 @@ def load_penguin_rows(ship_dir):
 
 # ---------------------------------------------------------------- output
 
-NUMERIC_FIELDS = {"Qty", "Retail", "Discount", "Discounted Price", "Total"}
-TEXT_FIELDS = {"UPC", "Code"}
-COL_WIDTHS = {"Code": 14, "Title": 58, "Qty": 6, "Retail": 10, "Discount": 9,
-              "Discounted Price": 14, "Total": 10, "UPC": 16, "PO Number": 12,
-              "In-Store Date": 13, "Item Category": 14, "Country of Origin": 15}
+NUMERIC_FIELDS = {"Qty", "Retail", "Discounted Price"}
+TEXT_FIELDS = {"UPC"}
+COL_WIDTHS = {"Title": 58, "Qty": 6, "Retail": 10,
+              "Discounted Price": 14, "UPC": 16, "In-Store Date": 13}
 
 
 def write_xlsx(path, rows):
@@ -217,7 +201,7 @@ def write_xlsx(path, rows):
                 cell.value = val
             if field in TEXT_FIELDS:
                 cell.number_format = "@"
-            elif field in ("Retail", "Discounted Price", "Total"):
+            elif field in ("Retail", "Discounted Price"):
                 cell.number_format = "#,##0.00"
             elif field == "Qty":
                 cell.number_format = "0"
@@ -273,12 +257,12 @@ def write_report_md(path, d, lunar_path, penguin_files, lunar_dupes, penguin_dup
     ap("## De-duplication")
     ap("")
     if lunar_dupes:
-        ap(f"### Lunar — {len(lunar_dupes)} Code(s) consolidated (Qty summed, Total recalculated)")
+        ap(f"### Lunar — {len(lunar_dupes)} UPC(s) consolidated (Qty summed)")
         ap("")
-        ap("| Code | Title | Lines merged | Qty in |")
-        ap("|------|-------|--------------|--------|")
-        for st in sorted(lunar_dupes, key=lambda x: x["code"]):
-            ap(f"| {md_escape(st['code'])} | {md_escape(st['title'])} | {st['lines']} | {st['qty_in']} |")
+        ap("| UPC/Title | Title | Lines merged | Qty in |")
+        ap("|-----------|-------|--------------|--------|")
+        for st in sorted(lunar_dupes, key=lambda x: x["key"]):
+            ap(f"| {md_escape(st['key'])} | {md_escape(st['title'])} | {st['lines']} | {st['qty_in']} |")
     else:
         ap("### Lunar — no duplicates found")
     ap("")
@@ -321,12 +305,12 @@ def write_report_md(path, d, lunar_path, penguin_files, lunar_dupes, penguin_dup
         units = sum(int(r.get("Qty") or 0) for r in rows)
         ap(f"## {name.capitalize()} ({len(rows)} titles / {units} units)")
         ap("")
-        ap("| Source | Code | Title | UPC | Qty | Retail | Discounted Price | Total |")
-        ap("|--------|------|-------|-----|-----|--------|------------------|-------|")
+        ap("| Source | Title | UPC | Qty | Retail | Discounted Price |")
+        ap("|--------|-------|-----|-----|--------|------------------|")
         for r in rows:
-            ap(f"| {r['_source']} | {md_escape(r['Code'])} | {md_escape(r['Title'])} "
+            ap(f"| {r['_source']} | {md_escape(r['Title'])} "
                f"| {r['UPC'] or '—'} | {r['Qty']} "
-               f"| {r['Retail'] or '—'} | {r['Discounted Price'] or '—'} | {r['Total'] or '—'} |")
+               f"| {r['Retail'] or '—'} | {r['Discounted Price'] or '—'} |")
         ap("")
 
     issue_rows = buckets["issues"]
@@ -345,6 +329,18 @@ def write_report_md(path, d, lunar_path, penguin_files, lunar_dupes, penguin_dup
 def normalize_date(s):
     return penguin_mod.normalize_date(s) if s else penguin_mod.next_wednesday()
 
+def _norm_store_date(s):
+    """Normalize an In-Store Date to YYYY-MM-DD without exiting on failure.
+
+    Handles YYYY-MM-DD and M/D/YYYY (Lunar exports). Returns None if unparseable."""
+    s = (s or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return s
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    return None
+
 def filter_by_target_date(rows, target_date):
     """
     Filter rows by matching the target date in the 'In-Store Date' field.
@@ -360,17 +356,11 @@ def filter_by_target_date(rows, target_date):
             # If no date, put in unmatched (treat as non-matching)
             unmatched.append(row)
         else:
-            # Try to normalize the store date and compare
-            try:
-                # Handle different formats: MM/DD/YYYY or YYYY-MM-DD
-                normalized_store_date = penguin_mod.normalize_date(store_date)
-                
-                if normalized_store_date == target_date:
-                    matched.append(row)
-                else:
-                    unmatched.append(row)
-            except Exception:
-                # If date parsing fails, treat as unmatched
+            # Handle different formats: M/D/YYYY or YYYY-MM-DD; unparseable -> unmatched
+            normalized_store_date = _norm_store_date(store_date)
+            if normalized_store_date == target_date:
+                matched.append(row)
+            else:
                 unmatched.append(row)
     
     return matched, unmatched
@@ -434,12 +424,13 @@ def main():
             
             # Handle matched rows with potential date splitting
             if len(matched_rows) > 0:
-                # Debug: check what store dates are actually present in matched rows
+                # Group by normalized In-Store Date so different raw formats
+                # (M/D/YYYY vs YYYY-MM-DD) for the same day don't split into separate files
                 store_dates = set()
                 for row in matched_rows:
-                    store_date = row.get("In-Store Date", "")
-                    if store_date:
-                        store_dates.add(store_date.strip())  # Remove whitespace
+                    nd = _norm_store_date(row.get("In-Store Date", ""))
+                    if nd:
+                        store_dates.add(nd)
                 
                 # Remove empty store dates
                 store_dates.discard("")
@@ -450,11 +441,9 @@ def main():
                     print(f"Splitting matched {name} by In-Store Dates: {sorted(store_dates)}")
                     # Create separate files for each store date in matched records
                     for store_date in sorted(store_dates):
-                        filtered_rows = [row for row in matched_rows if row.get("In-Store Date", "").strip() == store_date]
-                        # Normalize the store date to make it filename-safe
-                        safe_store_date = re.sub(r'[\\/:*?"<>|]', '_', store_date)
-                        # Further normalize by replacing common date formats with clean versions
-                        normalized_safe_date = safe_store_date.replace('/', '-').replace(' ', '_')
+                        filtered_rows = [row for row in matched_rows if _norm_store_date(row.get("In-Store Date", "")) == store_date]
+                        # Normalized dates are YYYY-MM-DD, already filename-safe
+                        normalized_safe_date = store_date
                         xlsx_path = os.path.join(output_dir, f"{d}_{normalized_safe_date}_{name}.xlsx")
                         csv_path = os.path.join(csv_dir, f"{d}_{normalized_safe_date}_{name}.csv")
                         write_xlsx(xlsx_path, filtered_rows)

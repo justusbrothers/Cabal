@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Lunar Massager — clean up Lunar Distribution comic order CSV exports.
 
+The raw Lunar columns Code, Discount, Total, PO Number, Item Category and
+Country of Origin are dropped from the output; they are not required.
+
 Operations (chainable with commas, applied left to right):
-  dedupe  Consolidate duplicate lines sharing the same Code (item ID):
-          sum Qty, recalculate Total = Qty * Discounted Price, keep one line.
+  dedupe  Consolidate duplicate lines sharing the same UPC (falling back to
+          Title when UPC is missing): sum Qty, keep one line.
   strip   Remove preamble lines so the file starts at the header row
           (Code,Title,Qty,...).
   sort    Sort by Title alphabetically within groups, ordered:
@@ -48,20 +51,22 @@ from collections import Counter
 from datetime import date, timedelta
 
 
+# Raw Lunar columns that are not needed downstream; dropped from the output.
+DROP_FIELDS = {"Code", "Discount", "Total", "PO Number", "Item Category", "Country of Origin"}
+
+
 def find_header(lines):
     """Return (preamble_lines, header_index) for a Lunar export.
 
     Lunar exports may have preamble lines (order number, timestamp, etc.)
-    before the real CSV header row that starts with 'Code,Title'.
+    before the real CSV header row. The header starts with 'Code,' or
+    'Title,' and contains a Title column; Code is no longer required.
     """
     for i, line in enumerate(lines):
-        if line.startswith("Code,") and "Title" in line:
+        first = line.split(",", 1)[0].strip().strip('"')
+        if first in ("Code", "Title") and "Title" in line:
             return lines[:i], i
-    raise SystemExit("ERROR: could not find header row starting with 'Code,Title'")
-
-
-def fmt_money(value):
-    return f"{value:.4f}"
+    raise SystemExit("ERROR: could not find header row starting with 'Code,' or 'Title,'")
 
 
 BUNDLE_RE = re.compile(r"\bBUNDLE\b", re.IGNORECASE)
@@ -86,41 +91,44 @@ def group_rank(title):
 # ---------------------------------------------------------------- operations
 
 def op_dedupe(state):
-    """Consolidate duplicate Codes. Mutates state in place; records warnings."""
+    """Consolidate duplicate lines by UPC (falling back to Title). Mutates state
+    in place; records warnings."""
     preamble, rows, fieldnames = state["preamble"], state["rows"], state["fieldnames"]
-    grouped = {}   # code -> merged row dict (insertion-ordered)
-    order = []     # codes in first-appearance order
+    grouped = {}   # key -> merged row dict (insertion-ordered)
+    order = []     # keys in first-appearance order
 
     for idx, row in enumerate(rows):
-        code = (row.get("Code") or "").strip()
-        if not code:
-            state["warnings"].append(f"line {idx + 1}: missing Code, kept as-is")
-            grouped[("__nocode__", idx)] = dict(row)
-            order.append(("__nocode__", idx))
+        upc = (row.get("UPC") or "").strip()
+        title = (row.get("Title") or "").strip()
+        key = upc or title
+        if not key:
+            state["warnings"].append(f"line {idx + 1}: missing UPC and Title, kept as-is")
+            grouped[("__nokey__", idx)] = dict(row)
+            order.append(("__nokey__", idx))
             continue
 
         qty_raw = (row.get("Qty") or "0").strip()
         try:
             qty = int(qty_raw)
         except ValueError:
-            state["warnings"].append(f"line {idx + 1} ({code}): non-integer Qty '{qty_raw}', treated as 0")
+            state["warnings"].append(f"line {idx + 1} ({key}): non-integer Qty '{qty_raw}', treated as 0")
             qty = 0
 
-        if code not in grouped:
+        if key not in grouped:
             merged = dict(row)
             merged["_qty"] = qty
-            grouped[code] = merged
-            order.append(code)
+            grouped[key] = merged
+            order.append(key)
         else:
-            existing = grouped[code]
+            existing = grouped[key]
             for field in fieldnames:
-                if field == "Code" or field in ("Qty", "Total"):
-                    continue  # qty is summed; total is recalculated — neither compared
+                if field == "Qty":
+                    continue  # qty is summed — not compared
                 a = (existing.get(field) or "").strip()
                 b = (row.get(field) or "").strip()
                 if a != b:
                     state["warnings"].append(
-                        f"duplicate {code}: field '{field}' differs "
+                        f"duplicate {key}: field '{field}' differs "
                         f"('{a}' vs '{b}') — kept first value"
                     )
             existing["_qty"] += qty
@@ -137,11 +145,6 @@ def op_dedupe(state):
         merged = grouped[key]
         qty = merged.pop("_qty", None)
         if qty is not None:
-            try:
-                disc_price = float(merged.get("Discounted Price") or 0)
-                merged["Total"] = fmt_money(qty * disc_price)
-            except ValueError:
-                state["warnings"].append(f"{key}: could not parse Discounted Price, left Total unchanged")
             merged["Qty"] = str(qty)
         new_rows.append({f: merged.get(f, "") for f in fieldnames})
 
@@ -222,8 +225,8 @@ def derive_date(input_path, rows):
 
 # ---------------------------------------------------------------- xlsx writer
 
-NUMERIC_FIELDS = {"Qty", "Retail", "Discount", "Discounted Price", "Total"}
-COL_WIDTHS = {"Title": 58, "UPC": 20, "Code": 14}
+NUMERIC_FIELDS = {"Qty", "Retail", "Discounted Price"}
+COL_WIDTHS = {"Title": 58, "UPC": 20}
 
 
 def _xml_escape(s):
@@ -243,7 +246,7 @@ def _col_letter(idx):
 
 HEADER_FILL = "2F5496"   # dark blue header row
 BAND_FILL = "EDF2F9"     # light blue banding on alternating rows
-MONEY_FIELDS = {"Retail", "Discounted Price", "Total"}
+MONEY_FIELDS = {"Retail", "Discounted Price"}
 
 
 def write_xlsx(path, fieldnames, rows):
@@ -274,7 +277,7 @@ def _write_xlsx_openpyxl(path, fieldnames, rows):
         cell.font = header_font
         cell.fill = header_fill
 
-    text_fields = {"Code", "UPC"}
+    text_fields = {"UPC"}
     for r_i, row in enumerate(rows, start=2):
         band = (r_i % 2 == 0)
         for c_i, field in enumerate(fieldnames, start=1):
@@ -508,8 +511,9 @@ def main():
     preamble, header_idx = find_header(lines)
 
     reader = csv.DictReader(io.StringIO("\n".join(lines[header_idx:])))
-    fieldnames = list(reader.fieldnames or [])
-    rows = [dict(r) for r in reader]
+    keep = set(f for f in (reader.fieldnames or []) if f not in DROP_FIELDS)
+    fieldnames = [f for f in (reader.fieldnames or []) if f not in DROP_FIELDS]
+    rows = [{k: v for k, v in r.items() if k in keep} for r in reader]
 
     state = {"preamble": preamble, "rows": rows, "fieldnames": fieldnames, "warnings": []}
     lines_in = len(rows)
