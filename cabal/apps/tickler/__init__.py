@@ -1,3 +1,7 @@
+# /plugins/Cabal/cabal/apps/tickler/__init__.py
+
+PLUGIN_VERSION = "0.1.1"
+
 """
 Tickler app for processing shipment data.
 
