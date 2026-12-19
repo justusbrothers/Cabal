@@ -112,9 +112,13 @@
         // console.log(`${CONTEXT} Dynamic CSS successfully written to <style id="cabal-accent-styles">.`);
     }
 
+    // Theme follows the OS setting; a manual toggle only overrides for this
+    // browsing session (sessionStorage). Clear any legacy pinned value.
+    try { localStorage.removeItem('cabal-theme'); } catch (e) {}
+
     function getStoredState() {
         const state = {
-            theme: localStorage.getItem('cabal-theme') || 
+            theme: sessionStorage.getItem('cabal-theme') || 
                 (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
             accent: localStorage.getItem('cabal-accent') || 'red'
         };
@@ -150,10 +154,10 @@
             }
         });
 
-        // Follow OS theme changes live when no explicit override has been saved.
+        // Follow OS theme changes live unless manually overridden this session.
         const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
         darkModeQuery.addEventListener('change', (e) => {
-            if (!localStorage.getItem('cabal-theme')) {
+            if (!sessionStorage.getItem('cabal-theme')) {
                 applyStylesToDocument(document, { theme: e.matches ? 'dark' : 'light' });
             }
         });
@@ -171,7 +175,7 @@
 
         currentState = { ...currentState, ...partialState };
 
-        if (partialState.theme) localStorage.setItem('cabal-theme', currentState.theme);
+        if (partialState.theme) sessionStorage.setItem('cabal-theme', currentState.theme);
         if (partialState.accent) localStorage.setItem('cabal-accent', currentState.accent);
 
         applyStylesToDocument(document, currentState);
@@ -202,10 +206,10 @@
         });
     }
 
-    // Follow OS theme changes live when no explicit override has been saved.
+    // Follow OS theme changes live unless manually overridden this session.
     const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     darkModeQuery.addEventListener('change', (e) => {
-        if (!localStorage.getItem('cabal-theme')) {
+        if (!sessionStorage.getItem('cabal-theme')) {
             syncState({ theme: e.matches ? 'dark' : 'light' });
         }
     });

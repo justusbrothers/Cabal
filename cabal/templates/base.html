@@ -12,8 +12,8 @@
         <script>
             (function () {
                 try {
-                    var stored = localStorage.getItem('cabal-theme');
-                    var theme = stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                    var override = sessionStorage.getItem('cabal-theme');
+                    var theme = override || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                     document.documentElement.setAttribute('data-bs-theme', theme);
                 } catch (e) {}
             })();
