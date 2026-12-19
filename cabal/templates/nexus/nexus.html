@@ -130,18 +130,30 @@
                     <button id="stopBatchBtn" type="button" class="btn btn-outline-danger font-monospace">
                         🛑 Stop
                     </button>
-
-                    <!-- Dry Run Switch Toggle -->
-                    <div class="form-check form-switch mb-0 ms-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="dryRunToggle" checked>
-
-                        <label class="form-check-label font-monospace fw-bold text-warning" for="dryRunToggle">
-                            🧪 Dry Run Mode
-                        </label>
-                    </div>
                 </div>
 
                 <span class="text-muted small font-monospace"><i class="bi bi-shield-lock"></i> Rate Limit Protection: 1.2s delay/req</span>
+            </div>
+
+            <!-- Mode Toggles Row -->
+            <div class="d-flex flex-wrap align-items-center gap-4 pt-3">
+                <!-- Dry Run Switch Toggle -->
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="dryRunToggle" checked>
+
+                    <label class="form-check-label font-monospace fw-bold text-warning" for="dryRunToggle">
+                        🧪 Dry Run Mode
+                    </label>
+                </div>
+
+                <!-- Skip Fallbacks Switch Toggle -->
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="skipFallbackToggle">
+
+                    <label class="form-check-label font-monospace fw-bold text-info" for="skipFallbackToggle" title="When enabled, rows with no unique variant data skip the Spectacle modal and are not ingested — they are written to the Variant Fallback report instead, so you can massage them and run a second pass.">
+                        ⏭️ Skip Fallbacks
+                    </label>
+                </div>
             </div>
         </div>
     </div>

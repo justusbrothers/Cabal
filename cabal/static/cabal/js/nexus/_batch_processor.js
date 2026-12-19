@@ -8,6 +8,9 @@ class InvenTreeBatchProcessor {
         
         const dryRunToggle = document.getElementById("dryRunToggle");
         this.dryRun = dryRunToggle !== null ? dryRunToggle.checked : (options.dryRun ?? true);
+
+        const skipFallbackToggle = document.getElementById("skipFallbackToggle");
+        this.skipFallbacks = skipFallbackToggle !== null ? skipFallbackToggle.checked : false;
         
         this.successfulEntries = [];
         this.failedEntries = [];
@@ -28,6 +31,11 @@ class InvenTreeBatchProcessor {
         const dryRunToggle = document.getElementById("dryRunToggle");
         if (dryRunToggle !== null) {
             this.dryRun = dryRunToggle.checked;
+        }
+
+        const skipFallbackToggle = document.getElementById("skipFallbackToggle");
+        if (skipFallbackToggle !== null) {
+            this.skipFallbacks = skipFallbackToggle.checked;
         }
 
         const progressContainer = document.getElementById("batchProgressContainer");
@@ -103,8 +111,6 @@ class InvenTreeBatchProcessor {
                 const hasUniqueVariantEntry = variantsList.some(v => String(v.upc || "").replace(/\D/g, "") === normalizedRowUpc);
 
                 if (expectedCoverLetter && !hasUniqueVariantEntry) {
-                    this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: UPC ...${normalizedRowUpc.slice(-5)} (Cover ${expectedCoverLetter}) has no unique entry in the Metron variants list — Spectacle returned anchor/Cover A data. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
-
                     // Track for the companion variant-fallback report (drops next to the batch report).
                     const fallbackEntry = {
                         rowId,
@@ -116,6 +122,17 @@ class InvenTreeBatchProcessor {
                         resolutionStatus: "Pending"
                     };
                     this.variantFallbackEntries.push(fallbackEntry);
+
+                    // Skip-fallbacks mode: no modal, no ingest — just log it for the second pass.
+                    if (this.skipFallbacks) {
+                        fallbackEntry.resolutionStatus = "Skipped (skip-fallbacks mode — not ingested)";
+                        this.logToUI(`⏭️ [SKIPPED] Row ${rowId}: UPC ...${normalizedRowUpc.slice(-5)} (Cover ${expectedCoverLetter}) has no unique variant data. Not ingested — written to the Variant Fallback report for a second pass.`);
+                        await Cabal.sleep(this.delayMs);
+                        this.updateProgress(index + 1, loop_length, progressBar);
+                        continue;
+                    }
+
+                    this.logToUI(`⚠️ [WARNING] Variant fallback detected for row ${rowId}: UPC ...${normalizedRowUpc.slice(-5)} (Cover ${expectedCoverLetter}) has no unique entry in the Metron variants list — Spectacle returned anchor/Cover A data. Pausing batch — review & submit in the Spectacle Edit modal to continue.`);
 
                     const modalResult = await this.pauseForVariantFallback(rowId, lookupResult, row, upc);
 
