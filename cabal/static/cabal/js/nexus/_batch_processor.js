@@ -172,7 +172,14 @@ class InvenTreeBatchProcessor {
                 const payload = Cabal.buildInvenTreePayload(row, lookupResult);
                 
                 // --- DISCOUNTED PRICE & QUANTITY EVALUATION & ADJUSTMENT ---
-                if (payload && payload.pricing && payload.stock) {
+                // Penguin files carry no discounted-price data, and rows with an
+                // empty/undefined value have nothing to evaluate — skip the check
+                // entirely in both cases instead of prompting.
+                const rawRowDiscounted = row.discounted_price !== undefined ? row.discounted_price : row["Discounted Price"];
+                const hasDiscountedPriceData = !window.isPenguinFile &&
+                    rawRowDiscounted !== undefined && rawRowDiscounted !== null && String(rawRowDiscounted).trim() !== "";
+
+                if (hasDiscountedPriceData && payload && payload.pricing && payload.stock) {
                     const rawDiscountedPrice = payload.pricing.discounted_price;
                     const discountedPriceNum = parseFloat(rawDiscountedPrice);
                     const quantityNum = parseInt(payload.stock.quantity, 10);
