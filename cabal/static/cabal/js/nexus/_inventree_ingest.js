@@ -23,7 +23,29 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
     let retailVal = (retailColIndex !== -1) ? String(originalRowData[retailColIndex] || "").replace(/[^0-9.]/g, '').trim() : "";
     let quantityVal = (qtyColIndex !== -1) ? String(originalRowData[qtyColIndex] || "1").replace(/[^0-9]/g, '').trim() || "1" : "1";
     let finalPrice = retailVal || comic.whatnot_price || "";
+    
+    // Set store date to next Wednesday if not already set
     let storeDate = comic.store_date || "";
+    if (!storeDate) {
+        const today = new Date();
+        const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, ..., 3 = Wednesday
+        
+        // Calculate days until next Wednesday (3)
+        let daysUntilWednesday = 3 - dayOfWeek;
+        if (daysUntilWednesday >= 0) {
+            // If today is Wednesday or later, get next Wednesday
+            daysUntilWednesday += 7;
+        }
+        
+        const nextWednesday = new Date(today);
+        nextWednesday.setDate(today.getDate() + daysUntilWednesday);
+        
+        // Format as YYYY-MM-DD
+        const year = nextWednesday.getFullYear();
+        const month = String(nextWednesday.getMonth() + 1).padStart(2, '0');
+        const day = String(nextWednesday.getDate()).padStart(2, '0');
+        storeDate = `${year}-${month}-${day}`;
+    }
 
     let matchedPubCode = comic.pub_code || "UNK";
     let finalCategory = comic.category || part_categories[matchedPubCode] || 1;
