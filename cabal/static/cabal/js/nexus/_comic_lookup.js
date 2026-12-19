@@ -115,8 +115,14 @@ function handleLcgSearchClick(e) {
     // Open League of Comic Geeks search in new tab
     // Custom encoder for LCG (Spaces -> +, # -> %23, others encoded)
     function encodeForLCG(t) { 
+        // Clean up the title before encoding
+        let cleaned = t
+            .replace(/[#\/:;@&=+$,?%\[\]{}|"<>^`\\\(\)\*]/g, ' ')  // Remove special characters that cause issues
+            .replace(/\s+/g, ' ')  // Normalize whitespace
+            .trim();
+        
         // First replace # with %23 as specified
-        let encoded = t.replace(/#/g, '%23');
+        let encoded = cleaned.replace(/#/g, '%23');
         // Then use encodeURIComponent which converts spaces to + signs for URL parameters
         return encodeURIComponent(encoded);
     }
