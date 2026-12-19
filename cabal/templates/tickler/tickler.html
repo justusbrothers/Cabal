@@ -1,0 +1,75 @@
+<!-- /plugins/Cabal/cabal/templates/tickler/tickler.html -->
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Tickler — Shipment Processing{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'plugins/cabal/cabal/css/tickler/tickler.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="tickler-page">
+    <div class="starfield" aria-hidden="true"></div>
+    <div class="nebula nebula-a" aria-hidden="true"></div>
+    <div class="nebula nebula-b" aria-hidden="true"></div>
+
+    <div class="container py-5 position-relative">
+        <header class="text-center mb-5 tickler-header">
+            <div class="tickler-emblem"><i class="bi bi-clock-history"></i></div>
+            <h1 class="tickler-title">TICKLER</h1>
+            <p class="tickler-tagline">Shipment data processing, extracted from Convergence.<br>
+                Upload your shipment zip and sub-pull list — one click assembles everything.</p>
+        </header>
+
+        <!-- Version Indicator -->
+        <div class="row justify-content-center mb-3">
+            <div class="col-lg-8 col-xl-7 text-center">
+                <small class="text-muted">Version: <code id="versionIndicator"></code></small>
+            </div>
+        </div>
+
+        <!-- Upload Form -->
+        <div class="row justify-content-center">
+            <div class="col-lg-8 col-xl-7">
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title">Upload Shipment Data</h5>
+                        <p class="card-text">Select your shipment zip file and sub-pull list to process.</p>
+                        
+                        <form id="uploadForm" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label for="zipFile" class="form-label">Shipment Zip File</label>
+                                <input type="file" class="form-control" id="zipFile" name="zipFile" accept=".zip" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="subPullList" class="form-label">Sub-Pull List (Optional)</label>
+                                <input type="file" class="form-control" id="subPullList" name="subPullList" accept=".csv">
+                            </div>
+                            <button type="submit" class="btn btn-primary">Process Shipment Data</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="row justify-content-center mt-5">
+            <div class="col-lg-8 col-xl-7">
+                <div id="results" class="card shadow-sm d-none">
+                    <div class="card-body">
+                        <h5 class="card-title">Processing Results</h5>
+                        <div id="resultsContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Set version from the plugin
+document.getElementById('versionIndicator').textContent = "{{ version }}";
+</script>
+{% endblock %}
