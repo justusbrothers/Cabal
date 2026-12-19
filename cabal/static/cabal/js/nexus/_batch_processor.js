@@ -667,8 +667,10 @@ class InvenTreeBatchProcessor {
 
     /**
      * Companion report for rows where Metron had no unique variant data (Spectacle
-     * fell back to anchor/Cover A). Same shape as the Errored tab: original row
-     * columns plus tracking fields. Drops next to the main batch report in Downloads.
+     * fell back to anchor/Cover A). Emitted with exactly the Nexus upload schema
+     * columns (Title, UPC, Retail, Discounted Price, Qty — or Title, UPC, Qty for
+     * Penguin) so the file can be filled in and re-uploaded through Nexus as a
+     * second pass. Drops next to the main batch report in Downloads.
      */
     exportVariantFallbackReportToExcel() {
         if (!this.variantFallbackEntries || this.variantFallbackEntries.length === 0) {
@@ -680,15 +682,30 @@ class InvenTreeBatchProcessor {
         const modePrefix = this.dryRun ? "DryRun" : "Live";
         const fileName = `Batch_Variant_Fallback_${modePrefix}_${timestamp}.xlsx`;
 
-        const fallbackData = this.variantFallbackEntries.map(e => ({
-            ...(e.row || {}),
-            "Batch Row ID": e.rowId,
-            "Cover Letter": e.coverLetter,
-            "UPC / Barcode": e.upc,
-            "Title (CSV)": e.title,
-            "Reason": e.reason,
-            "Resolution Status": e.resolutionStatus
-        }));
+        const isPenguin = typeof window !== "undefined" && window.isPenguinFile === true;
+
+        // Map the normalized batch row back onto the upload CSV schema so this file
+        // can be re-uploaded through Nexus directly. Blank out missing prices (the
+        // batch parser coerces absent values to 0) so holes are easy to spot.
+        const fallbackData = this.variantFallbackEntries.map(e => {
+            const src = e.row || {};
+            const baseRow = {
+                "Title": String(src.title ?? e.title ?? "").trim(),
+                "UPC": String(src.upc ?? e.upc ?? "").trim(),
+            };
+
+            if (!isPenguin) {
+                const retail = parseFloat(src.retail);
+                const discountedPrice = parseFloat(src.discounted_price);
+                baseRow["Retail"] = Number.isFinite(retail) && retail > 0 ? retail : "";
+                baseRow["Discounted Price"] = Number.isFinite(discountedPrice) && discountedPrice > 0 ? discountedPrice : "";
+            }
+
+            const qty = parseInt(src.qty, 10);
+            baseRow["Qty"] = Number.isFinite(qty) && qty > 0 ? qty : 1;
+
+            return baseRow;
+        });
 
         if (typeof XLSX !== "undefined") {
             const wb = XLSX.utils.book_new();
