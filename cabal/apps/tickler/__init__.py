@@ -1,7 +1,7 @@
-"""
-Tickler app for InvenTree plugin.
+# /plugins/Cabal/cabal/apps/tickler/__init__.py
 
-This app handles scheduling and reminder functionality for comic orders and inventory management.
-"""
+from .core import Tickler
 
-__version__ = "0.1.0"
+__all__ = [
+    "Tickler",
+]
