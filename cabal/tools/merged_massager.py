@@ -147,5 +147,59 @@ __all__ = [
     'load_penguin_rows',
     'write_xlsx',
     'write_csv',
-    'write_report_md'
+    'write_report_md',
+    'process_shipment_data'
 ]
+
+def process_shipment_data(work_dir, show_date):
+    """Process shipment data from a directory with Shipments folder.
+
+    This function mimics the stage_massage function from convergence pipeline.
+    """
+    d = normalize_date(show_date or None)
+    ship_dir = os.path.join(work_dir, "Shipments")
+    if not os.path.isdir(ship_dir):
+        raise Exception("no Shipments dir in the uploaded zip")
+
+    lunar_path, lunar_rows, lunar_dupes = load_lunar_rows(ship_dir)
+    penguin_rows, penguin_dupes = load_penguin_rows(ship_dir)
+    import glob as _glob
+    penguin_files = sorted(_glob.glob(os.path.join(ship_dir, "delivery-detail-*.csv")))
+    if lunar_path is None and not penguin_rows:
+        raise Exception("no Lunar or Penguin shipment CSVs found in the zip")
+
+    buckets = {name: [] for name in CATEGORY_NAMES}
+    for r in lunar_rows:
+        buckets[CATEGORY_BY_RANK[r.pop("_rank")]].append(r)
+    for r in penguin_rows:
+        buckets[r.pop("_category")].append(r)
+    for rows in buckets.values():
+        rows.sort(key=lambda r: ((r.get("Title") or "").upper(), r.get("_source") or ""))
+
+    csv_dir = os.path.join(work_dir, "csv")
+    os.makedirs(csv_dir, exist_ok=True)
+
+    written_xlsx, written_csv, summary = {}, {}, {}
+    for name in CATEGORY_NAMES:  # hardcovers, trades, posters, bundles, issues
+        rows = buckets[name]
+        if not rows and name != "issues":
+            continue
+        xlsx_path = os.path.join(work_dir, f"{d}_{name}.xlsx")
+        csv_path = os.path.join(csv_dir, f"{d}_{name}.csv")
+        write_xlsx(xlsx_path, rows)
+        write_csv(csv_path, rows)
+        written_xlsx[name] = xlsx_path
+        written_csv[name] = csv_path
+        units = sum(int(r.get("Qty") or 0) for r in rows)
+        n_lunar = sum(1 for r in rows if r["_source"] == "Lunar")
+        summary[name] = {
+            "titles": len(rows),
+            "units": units,
+            "lunar_titles": n_lunar,
+            "penguin_titles": len(rows) - n_lunar,
+        }
+
+    report_path = os.path.join(work_dir, f"{d}_massage-report.md")
+    write_report_md(report_path, d, lunar_path, penguin_files,
+                   lunar_dupes, penguin_dupes, buckets, written_xlsx, written_csv)
+    return {"show_date": d, "categories": summary}

@@ -64,9 +64,51 @@ def assemble(request):
     if not (upload.name or "").lower().endswith(".zip"):
         return JsonResponse({"error": "please upload a .zip file"}, status=400)
 
-    # For now, just return a success response - we'll implement the actual
-    # massaging logic in a more complete implementation
-    return JsonResponse({
-        "message": "Tickler processing started",
-        "status": "success"
-    }, status=200)
+    try:
+        # Create a temporary directory to extract the zip
+        import tempfile
+        import shutil
+        
+        # Create temporary directory
+        temp_dir = tempfile.mkdtemp()
+        
+        # Save uploaded zip to temp directory
+        zip_path = os.path.join(temp_dir, "upload.zip")
+        with open(zip_path, 'wb+') as destination:
+            for chunk in upload.chunks():
+                destination.write(chunk)
+        
+        # Extract zip file
+        import zipfile
+        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+            zip_ref.extractall(temp_dir)
+        
+        # Get show_date from request or use today
+        show_date = request.POST.get('show_date')
+        
+        # Process the shipment data using our massager functions
+        try:
+            # Import the massager functionality
+            import merged_massager
+            
+            # Run the massaging process
+            result_summary = merged_massager.process_shipment_data(temp_dir, show_date)
+            
+            # Clean up temporary directory
+            shutil.rmtree(temp_dir)
+            
+            # Return success response with summary
+            return JsonResponse({
+                "message": "Tickler processing completed successfully",
+                "status": "success",
+                "summary": result_summary
+            }, status=200)
+            
+        except Exception as e:
+            # Clean up on error
+            shutil.rmtree(temp_dir)
+            raise e
+        
+    except Exception as e:
+        logger.error(f"Tickler processing failed: {e}")
+        return JsonResponse({"error": f"Processing failed: {str(e)}"}, status=500)
