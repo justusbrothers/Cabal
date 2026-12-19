@@ -5,15 +5,32 @@ This module contains the main logic for scheduling and reminder functionality
 related to comic orders and inventory management.
 """
 
-from plugin import InvenTreePlugin
-from plugin.mixins import UrlsMixin, SettingsMixin
+import json
+import urllib.parse
+
+from django.contrib.admin.views.decorators import staff_member_required
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.utils.decorators import method_decorator
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.csrf import csrf_exempt
+from django.views.generic import View
 
 from .. import PLUGIN_VERSION
-from .urls import urlpatterns
 
+# Import the views that will be used by the web app
+from .views import (
+    TicklerView,
+    ReminderListView,
+    ScheduledTaskListView,
+    TicklerAPI,
+)
 
-class Tickler(UrlsMixin, InvenTreePlugin):
-    """Main Tickler plugin class."""
+# This is a web app, not just a plugin - so we don't need to inherit from InvenTreePlugin
+# Instead, we provide the main functionality that will be used by the views
+
+class Tickler:
+    """Main Tickler web application class."""
     
     TITLE = "Tickler"
     NAME = "tickler"
@@ -24,11 +41,13 @@ class Tickler(UrlsMixin, InvenTreePlugin):
     WEBSITE = "https://justusbrothers.shop"
     LICENSE = "MIT"
     
-    def setup_urls(self):
-        """Return URL patterns for the tickler app."""
-        return urlpatterns
-    
-    def get_settings(self):
+    def __init__(self):
+        """Initialize the Tickler application."""
+        self.name = "Tickler"
+        self.version = PLUGIN_VERSION
+        
+    @staticmethod
+    def get_settings():
         """Return settings for the tickler app."""
         return {
             'tickler_enabled': {
@@ -44,3 +63,15 @@ class Tickler(UrlsMixin, InvenTreePlugin):
                 'type': 'integer'
             }
         }
+
+    @staticmethod
+    def get_reminders():
+        """Get list of current reminders."""
+        # Placeholder - actual implementation would go here
+        return []
+
+    @staticmethod
+    def get_scheduled_tasks():
+        """Get list of scheduled tasks."""
+        # Placeholder - actual implementation would go here
+        return []
