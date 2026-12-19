@@ -108,7 +108,10 @@ function loadModalWithData(spectacleData, originalRowData, currentUPC) {
 
     let lcgBadgeHtml = "";
     if (comic.title) {
-        const lcgSearchUrl = `https://leagueofcomicgeeks.com/search?q=${encodeURIComponent(comic.title)}`;
+        // Custom encoder for LCG (Spaces -> +, # -> %23, others encoded)
+        function encodeForLCG(t) { return encodePlus(t.replace(/#/g, '%23')); }
+
+        const lcgSearchUrl = `https://leagueofcomicgeeks.com/search?keyword=${encodeForLCG(comic.title)}`;
         lcgBadgeHtml = `
             <div class="mt-2">
                 <a href="${lcgSearchUrl}" target="_blank" class="btn btn-sm btn-outline-success w-100 d-flex align-items-center justify-content-center gap-1 shadow-sm">
