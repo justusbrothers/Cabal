@@ -114,7 +114,12 @@ function handleLcgSearchClick(e) {
 
     // Open League of Comic Geeks search in new tab
     // Custom encoder for LCG (Spaces -> +, # -> %23, others encoded)
-    function encodeForLCG(t) { return encodePlus(t.replace(/#/g, '%23')); }
+    function encodeForLCG(t) { 
+        // First replace # with %23 as specified
+        let encoded = t.replace(/#/g, '%23');
+        // Then use encodeURIComponent which converts spaces to + signs for URL parameters
+        return encodeURIComponent(encoded);
+    }
 
     const lcgUrl = `https://leagueofcomicgeeks.com/search?q=${encodeForLCG(title)}`;
     window.open(lcgUrl, '_blank');
