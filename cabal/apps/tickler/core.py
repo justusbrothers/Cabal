@@ -8,7 +8,7 @@ related to comic orders and inventory management.
 from plugin import InvenTreePlugin
 from plugin.mixins import UrlsMixin, SettingsMixin
 
-from . import PLUGIN_VERSION
+from .. import PLUGIN_VERSION
 from .urls import urlpatterns
 
 
