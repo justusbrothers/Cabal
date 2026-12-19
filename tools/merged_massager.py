@@ -114,6 +114,7 @@ def load_lunar_rows(ship_dir):
             "_source": "Lunar",
             "_rank": rank,
         })
+    _unify_store_dates(out)
     return path, out, dupes
 
 
@@ -157,6 +158,7 @@ def load_penguin_rows(ship_dir):
             "_source": "Penguin",
             "_category": cat,
         })
+    _unify_store_dates(out)
     print(f"Penguin merged {len(files)} file(s) -> {len(all_items)} unique items")
     return out, dupes
 
@@ -342,6 +344,14 @@ def _norm_store_date(s):
         return f"{m.group(3)}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
     return None
 
+def _unify_store_dates(rows):
+    """Normalize In-Store Date to YYYY-MM-DD in place; keep original if unparseable."""
+    for row in rows:
+        nd = _norm_store_date(row.get("In-Store Date", ""))
+        if nd:
+            row["In-Store Date"] = nd
+
+
 def filter_by_target_date(rows, target_date):
     """
     Filter rows by matching the target date in the 'In-Store Date' field.
@@ -387,12 +397,6 @@ def main():
 
     lunar_path, lunar_rows, lunar_dupes = load_lunar_rows(ship_dir)
     penguin_rows, penguin_dupes = load_penguin_rows(ship_dir)
-
-    # Unify In-Store Date format (YYYY-MM-DD) across all outputs; keep original if unparseable.
-    for row in lunar_rows + penguin_rows:
-        nd = _norm_store_date(row.get("In-Store Date", ""))
-        if nd:
-            row["In-Store Date"] = nd
     penguin_files = sorted(glob.glob(os.path.join(ship_dir, "delivery-detail-*.csv")))
     if lunar_path is None and not penguin_rows:
         sys.exit(f"FATAL: no Lunar or Penguin raw files found in {ship_dir}")
